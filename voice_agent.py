@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from twilio.rest import Client
 
 from voice_input import record_audio, transcribe
+from voice_output import speak
 from main import load_json, parse_intent, generate_message, send_sms
 
 load_dotenv()
@@ -39,13 +40,19 @@ def main():
     message = generate_message(claude, voice_profile, intent)
     print(f"Message: \"{message}\"")
 
+    sent = []
     for recipient in intent["recipients"]:
         phone = contacts[recipient]
         try:
             sid = send_sms(twilio, twilio_number, phone, message)
             print(f"Sent to {recipient} ({phone}) — SID: {sid}")
+            sent.append(recipient)
         except Exception as e:
             print(f"Failed to send to {recipient} ({phone}): {e}")
+
+    if sent:
+        names = ", ".join(sent)
+        speak(f"Message sent to {names}")
 
     print("Done.")
 

@@ -5,3 +5,4 @@ flask
 openai
 sounddevice
 numpy
+elevenlabs
