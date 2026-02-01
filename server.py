@@ -1,0 +1,75 @@
+import json
+import os
+
+import anthropic
+from dotenv import load_dotenv
+from flask import Flask, request, Response
+
+load_dotenv()
+
+MODEL = "claude-sonnet-4-5-20250929"
+
+app = Flask(__name__)
+
+
+def load_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def lookup_contact(phone_number, contacts):
+    for name, number in contacts.items():
+        if number == phone_number:
+            return name
+    return None
+
+
+def interpret_reply(client, message_body):
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=128,
+        system=(
+            "You interpret SMS replies to a group event invitation (lunch, dinner, hangout, etc.).\n"
+            "Classify the reply as exactly one of: YES, NO, RESCHEDULE, OTHER.\n"
+            "YES = confirmed/accepted. NO = declined. "
+            "RESCHEDULE = suggested a different time or day. "
+            "OTHER = unclear or unrelated.\n"
+            "Respond with ONLY a single valid JSON object. "
+            "No explanation, no markdown, no code blocks.\n"
+            'Schema: {"classification": "YES"|"NO"|"RESCHEDULE"|"OTHER"}'
+        ),
+        messages=[{"role": "user", "content": message_body}],
+    )
+    raw = response.content[0].text.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
+        if raw.endswith("```"):
+            raw = raw[:-3]
+        raw = raw.strip()
+    try:
+        result = json.loads(raw)
+        return result.get("classification", "OTHER")
+    except json.JSONDecodeError:
+        return "OTHER"
+
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    sender = request.form.get("From", "")
+    body = request.form.get("Body", "")
+
+    contacts = load_json("contacts.json")
+    name = lookup_contact(sender, contacts)
+    display_name = name if name else sender
+
+    claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+    classification = interpret_reply(claude, body)
+
+    print(f'[{display_name}] replied: "{body}" -> Interpreted as: {classification}')
+
+    twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
+    return Response(twiml, content_type="application/xml")
+
+
+if __name__ == "__main__":
+    app.run(port=5000)
