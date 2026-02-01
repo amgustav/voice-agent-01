@@ -18,6 +18,7 @@ def record_audio():
     max_silent = int(SILENCE_DURATION / chunk_duration)
 
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32") as stream:
+        print("🎙 Speak now...")
         while True:
             data, _ = stream.read(chunk_size)
             frames.append(data.copy())
@@ -30,7 +31,8 @@ def record_audio():
                 break
 
     audio = np.concatenate(frames)
-    print("Recording stopped.")
+    duration = len(audio) / SAMPLE_RATE
+    print(f"Recording stopped. Duration: {duration:.1f}s")
     return audio
 
 
