@@ -21,8 +21,9 @@ def parse_intent(client, user_input):
         model=MODEL,
         max_tokens=256,
         system=(
-            "You extract structured intent from casual text messages. "
-            "Return valid JSON only, no markdown fences. "
+            "You extract structured intent from casual text messages.\n"
+            "Respond with ONLY a single valid JSON object. "
+            "No explanation, no markdown, no code blocks, no extra text.\n"
             "Schema: {\"event\": string, \"time\": string, \"recipients\": [string]}\n"
             "Recipient names should be lowercase. "
             "If no time is mentioned, set time to null. "
@@ -30,7 +31,13 @@ def parse_intent(client, user_input):
         ),
         messages=[{"role": "user", "content": user_input}],
     )
-    return json.loads(response.content[0].text)
+    raw = response.content[0].text
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        print(f"Error: failed to parse Claude response as JSON: {e}")
+        print(f"Raw response: {raw}")
+        sys.exit(1)
 
 
 def generate_message(client, voice_profile, intent):
