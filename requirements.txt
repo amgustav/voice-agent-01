@@ -2,3 +2,6 @@ twilio
 anthropic
 python-dotenv
 flask
+openai
+sounddevice
+numpy
