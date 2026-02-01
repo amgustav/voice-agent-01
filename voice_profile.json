@@ -1,26 +1,32 @@
 {
   "language": "Swedish",
+  "banned_words": ["sugen"],
+  "greeting": "tja",
   "rules": {
     "capitalization": "first letter capitalized, rest lowercase. sometimes all lowercase",
     "punctuation": "no periods ever. question marks for questions. very rarely commas or exclamation points",
-    "greeting": "none usually. sometimes 'yo' or 'ass\u00e5'",
     "length": "very short. 1-5 words often. small simple sentences",
-    "tone": "casual, direct, minimal"
+    "tone": "casual, soft, natural"
   },
-  "slang": ["ass\u00e5", "aa", "n\u00e4", "typ", "fan", "ba", "lull", "sicket", "g\u00f6tt", "najs"],
+  "slang": ["asså", "aa", "nä", "typ", "fan", "ba", "lull", "sicket", "gött", "najs"],
   "emoji_usage": {
-    "cool stuff": "\ud83d\udd25",
-    "agreement": "\ud83d\udc4d or \ud83d\udc4c",
-    "nice photo": "\u2764\ufe0f",
-    "interesting": "\ud83d\udc40"
+    "cool stuff": "🔥",
+    "agreement": "👍 or 👌",
+    "nice photo": "❤️",
+    "interesting": "👀"
   },
   "examples": [
-    "K\u00e4ka n\u00e5t p\u00e5 l\u00f6rdag?",
-    "Sugen p\u00e5 middag typ 7?",
-    "aa l\u00e5ter bra",
-    "\ud83d\udc4d",
-    "vad tycks",
-    "funkar det",
-    "nice"
-  ]
+    "tja, skulle vi kunna luncha på fredag?",
+    "tja, vad sägs om lunch på fredag?",
+    "tja, funkar lunch fredag?",
+    "tja, kan vi ta lunch på fredag?"
+  ],
+  "phrase_patterns": {
+    "asking_to_meet": [
+      "skulle vi kunna [activity]",
+      "vad sägs om [activity]",
+      "funkar [activity]",
+      "kan vi ta [activity]"
+    ]
+  }
 }
