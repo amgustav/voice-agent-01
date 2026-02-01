@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "capitalization": "all lowercase",
+    "punctuation": "minimal, no periods at end",
+    "greeting": "hey or nothing",
+    "emoji": "rarely",
+    "length": "short, 1-2 sentences max"
+  },
+  "slang": ["lmk", "ur", "u", "ngl", "tbh"],
+  "examples": [
+    "hey u free saturday",
+    "dinner at 7 lmk",
+    "cool see u then"
+  ]
+}

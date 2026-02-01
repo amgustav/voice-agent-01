@@ -1,0 +1,118 @@
+import sys
+import json
+import os
+
+import anthropic
+from dotenv import load_dotenv
+from twilio.rest import Client
+
+load_dotenv()
+
+MODEL = "claude-sonnet-4-5-20250929"
+
+
+def load_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def parse_intent(client, user_input):
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=256,
+        system=(
+            "You extract structured intent from casual text messages. "
+            "Return valid JSON only, no markdown fences. "
+            "Schema: {\"event\": string, \"time\": string, \"recipients\": [string]}\n"
+            "Recipient names should be lowercase. "
+            "If no time is mentioned, set time to null. "
+            "If no event is clear, use the full input as the event."
+        ),
+        messages=[{"role": "user", "content": user_input}],
+    )
+    return json.loads(response.content[0].text)
+
+
+def generate_message(client, voice_profile, intent):
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=256,
+        system=(
+            "You write SMS messages matching a specific texting style. "
+            "Follow these rules EXACTLY:\n"
+            f"Rules: {json.dumps(voice_profile['rules'])}\n"
+            f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
+            f"Example messages for tone reference: {json.dumps(voice_profile['examples'])}\n\n"
+            "Return ONLY the message text. No quotes, no explanation."
+        ),
+        messages=[
+            {
+                "role": "user",
+                "content": (
+                    f"Write a text message about: {intent['event']}"
+                    + (f" at {intent['time']}" if intent.get("time") else "")
+                    + ". Keep it short and casual."
+                ),
+            }
+        ],
+    )
+    return response.content[0].text.strip()
+
+
+def send_sms(twilio_client, from_number, to_number, body):
+    message = twilio_client.messages.create(
+        body=body,
+        from_=from_number,
+        to=to_number,
+    )
+    return message.sid
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python main.py \"dinner saturday 7pm with john dave mike\"")
+        sys.exit(1)
+
+    user_input = sys.argv[1]
+
+    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
+    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    twilio_token = os.getenv("TWILIO_AUTH_TOKEN")
+    twilio_number = os.getenv("TWILIO_PHONE_NUMBER")
+
+    if not all([anthropic_key, twilio_sid, twilio_token, twilio_number]):
+        print("Error: missing environment variables. Check your .env file.")
+        sys.exit(1)
+
+    voice_profile = load_json("voice_profile.json")
+    contacts = load_json("contacts.json")
+
+    claude = anthropic.Anthropic(api_key=anthropic_key)
+
+    print(f"Parsing: \"{user_input}\"")
+    intent = parse_intent(claude, user_input)
+    print(f"Intent: event={intent['event']}, time={intent.get('time')}, recipients={intent['recipients']}")
+
+    missing = [r for r in intent["recipients"] if r not in contacts]
+    if missing:
+        print(f"Error: unknown contacts: {', '.join(missing)}")
+        sys.exit(1)
+
+    message = generate_message(claude, voice_profile, intent)
+    print(f"Message: \"{message}\"")
+
+    twilio = Client(twilio_sid, twilio_token)
+
+    for recipient in intent["recipients"]:
+        phone = contacts[recipient]
+        try:
+            sid = send_sms(twilio, twilio_number, phone, message)
+            print(f"Sent to {recipient} ({phone}) — SID: {sid}")
+        except Exception as e:
+            print(f"Failed to send to {recipient} ({phone}): {e}")
+
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()
