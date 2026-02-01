@@ -1,15 +1,26 @@
 {
+  "language": "Swedish",
   "rules": {
-    "capitalization": "all lowercase",
-    "punctuation": "minimal, no periods at end",
-    "greeting": "hey or nothing",
-    "emoji": "rarely",
-    "length": "short, 1-2 sentences max"
+    "capitalization": "first letter capitalized, rest lowercase. sometimes all lowercase",
+    "punctuation": "no periods ever. question marks for questions. very rarely commas or exclamation points",
+    "greeting": "none usually. sometimes 'yo' or 'ass\u00e5'",
+    "length": "very short. 1-5 words often. small simple sentences",
+    "tone": "casual, direct, minimal"
   },
-  "slang": ["lmk", "ur", "u", "ngl", "tbh"],
+  "slang": ["ass\u00e5", "aa", "n\u00e4", "typ", "fan", "ba", "lull", "sicket", "g\u00f6tt", "najs"],
+  "emoji_usage": {
+    "cool stuff": "\ud83d\udd25",
+    "agreement": "\ud83d\udc4d or \ud83d\udc4c",
+    "nice photo": "\u2764\ufe0f",
+    "interesting": "\ud83d\udc40"
+  },
   "examples": [
-    "hey u free saturday",
-    "dinner at 7 lmk",
-    "cool see u then"
+    "K\u00e4ka n\u00e5t p\u00e5 l\u00f6rdag?",
+    "Sugen p\u00e5 middag typ 7?",
+    "aa l\u00e5ter bra",
+    "\ud83d\udc4d",
+    "vad tycks",
+    "funkar det",
+    "nice"
   ]
 }

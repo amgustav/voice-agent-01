@@ -54,12 +54,13 @@ def generate_message(client, voice_profile, intent):
         model=MODEL,
         max_tokens=256,
         system=(
-            "You write SMS messages matching a specific texting style. "
-            "Follow these rules EXACTLY:\n"
+            "You write SMS messages in Swedish matching a casual Swedish texting style. "
+            "Write like a 21-year-old Swedish guy texting his friends. "
+            "ALWAYS respond in Swedish. Follow these rules EXACTLY:\n"
             f"Rules: {json.dumps(voice_profile['rules'])}\n"
             f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
             f"Example messages for tone reference: {json.dumps(voice_profile['examples'])}\n\n"
-            "Return ONLY the message text. No quotes, no explanation."
+            "Return ONLY the message text in Swedish. No quotes, no explanation."
         ),
         messages=[
             {
