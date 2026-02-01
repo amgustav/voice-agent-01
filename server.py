@@ -4,6 +4,7 @@ import os
 import anthropic
 from dotenv import load_dotenv
 from flask import Flask, request, Response
+from twilio.rest import Client
 
 load_dotenv()
 
@@ -66,6 +67,28 @@ def webhook():
     classification = interpret_reply(claude, body)
 
     print(f'[{display_name}] replied: "{body}" -> Interpreted as: {classification}')
+
+    if classification == "YES":
+        notification = f"{display_name} replied YES to your message"
+    elif classification == "NO":
+        notification = f"{display_name} replied NO to your message"
+    elif classification == "RESCHEDULE":
+        notification = f"{display_name} wants to RESCHEDULE: {body}"
+    else:
+        notification = f"{display_name} replied (OTHER): {body}"
+
+    my_number = os.getenv("MY_PHONE_NUMBER")
+    if my_number:
+        twilio_client = Client(
+            os.getenv("TWILIO_ACCOUNT_SID"),
+            os.getenv("TWILIO_AUTH_TOKEN"),
+        )
+        twilio_client.messages.create(
+            body=notification,
+            from_=os.getenv("TWILIO_PHONE_NUMBER"),
+            to=my_number,
+        )
+        print(f"Notification sent: {notification}")
 
     twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
     return Response(twiml, content_type="application/xml")
