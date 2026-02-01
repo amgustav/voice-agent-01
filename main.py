@@ -16,6 +16,15 @@ def load_json(path):
         return json.load(f)
 
 
+def strip_markdown_codeblock(text):
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else text[3:]
+        if text.endswith("```"):
+            text = text[:-3]
+    return text.strip()
+
+
 def parse_intent(client, user_input):
     response = client.messages.create(
         model=MODEL,
@@ -31,7 +40,7 @@ def parse_intent(client, user_input):
         ),
         messages=[{"role": "user", "content": user_input}],
     )
-    raw = response.content[0].text
+    raw = strip_markdown_codeblock(response.content[0].text)
     try:
         return json.loads(raw)
     except json.JSONDecodeError as e:
@@ -63,7 +72,7 @@ def generate_message(client, voice_profile, intent):
             }
         ],
     )
-    return response.content[0].text.strip()
+    return strip_markdown_codeblock(response.content[0].text)
 
 
 def send_sms(twilio_client, from_number, to_number, body):
