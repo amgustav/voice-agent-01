@@ -1,4 +1,6 @@
+import gc
 import io
+import time
 import threading
 import numpy as np
 import sounddevice as sd
@@ -17,6 +19,19 @@ VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skick
 
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
 
+_consecutive_timeouts = 0
+
+
+def _reset_audio():
+    """Reinitialize the audio system after repeated failures."""
+    global _consecutive_timeouts
+    sd.stop()
+    sd.default.reset()
+    gc.collect()
+    time.sleep(1.0)
+    _consecutive_timeouts = 0
+    print("Mikrofon återställd")
+
 
 def _record_audio_inner(stop_event):
     """Record audio with energy-based silence detection."""
@@ -30,7 +45,9 @@ def _record_audio_inner(stop_event):
     speech_detected = False
 
     print("🎙 Speak now...")
-    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32") as stream:
+    stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32")
+    try:
+        stream.start()
         for _ in range(max_frames):
             if stop_event.is_set():
                 break
@@ -47,6 +64,9 @@ def _record_audio_inner(stop_event):
 
             if speech_detected and len(frames) >= min_frames and silent_count >= silence_frames:
                 break
+    finally:
+        stream.stop()
+        stream.close()
 
     if not frames:
         return None
@@ -64,7 +84,9 @@ def _record_audio_inner(stop_event):
 
 
 def record_audio():
-    """Record audio with timeout protection."""
+    """Record audio with timeout protection and microphone recovery."""
+    global _consecutive_timeouts
+
     result = [None]
     error = [None]
     stop_event = threading.Event()
@@ -84,12 +106,22 @@ def record_audio():
         print("Recording timed out.")
         stop_event.set()
         thread.join(timeout=2.0)
+        _consecutive_timeouts += 1
+        if _consecutive_timeouts >= 3:
+            _reset_audio()
+        time.sleep(0.5)
         return None
 
     if error[0]:
         print(f"Recording error: {error[0]}")
+        _consecutive_timeouts += 1
+        if _consecutive_timeouts >= 3:
+            _reset_audio()
+        time.sleep(0.5)
         return None
 
+    _consecutive_timeouts = 0
+    time.sleep(0.5)
     return result[0]
 
 
