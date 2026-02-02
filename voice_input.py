@@ -19,6 +19,15 @@ VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skick
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
 
 
+def cleanup_audio():
+    """Stop all audio streams and release the microphone."""
+    try:
+        sd.stop()
+    except Exception:
+        pass
+    print("Mikrofon stängd.")
+
+
 def _record_audio_inner(stop_event):
     """Record audio with energy-based silence detection."""
     frame_size = int(SAMPLE_RATE * FRAME_MS / 1000)

@@ -1,5 +1,7 @@
 import json
 import os
+import signal
+import sys
 import argparse
 import re
 import anthropic
@@ -8,7 +10,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 from twilio.rest import Client
 
-from voice_input import record_audio, transcribe
+from voice_input import record_audio, transcribe, cleanup_audio
 from voice_output import speak
 from main import load_json, parse_intent, generate_message, send_sms
 
@@ -210,6 +212,12 @@ def main():
     claude = anthropic.Anthropic(api_key=anthropic_key)
     twilio_client = Client(twilio_sid, twilio_token)
 
+    def signal_handler(sig, frame):
+        cleanup_audio()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, signal_handler)
+
     if args.continuous:
         try:
             while True:
@@ -230,7 +238,8 @@ def main():
 
                 print(f"You said: \"{text}\"")
 
-                if text.strip().lower().rstrip(".!?") in EXIT_WORDS:
+                text_lower = text.lower()
+                if "avsluta" in text_lower or "sluta" in text_lower:
                     print("Avslutar.")
                     break
 
@@ -250,8 +259,8 @@ def main():
                 else:
                     process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
                 print("Done.")
-        except KeyboardInterrupt:
-            print("\nAvslutar.")
+        finally:
+            cleanup_audio()
     else:
         try:
             audio = record_audio()
