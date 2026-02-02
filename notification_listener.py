@@ -1,3 +1,4 @@
+import os
 import time
 
 import requests
@@ -9,6 +10,24 @@ load_dotenv()
 
 SERVER_URL = "https://adaptable-endurance-production-4f7e.up.railway.app"
 POLL_INTERVAL = 5
+SPEAK_LOCK_PATH = "/tmp/voice_agent_speaking.lock"
+
+
+def _speak_with_lock(text):
+    """Speak with lock file to prevent mic bleed in voice_agent."""
+    try:
+        with open(SPEAK_LOCK_PATH, "w") as f:
+            f.write("")
+    except OSError:
+        pass
+    try:
+        speak(text)
+    finally:
+        time.sleep(1.0)
+        try:
+            os.remove(SPEAK_LOCK_PATH)
+        except OSError:
+            pass
 
 
 def build_speech_text(reply):
@@ -57,7 +76,7 @@ def poll():
             for reply in replies:
                 text = build_speech_text(reply)
                 print(f"Speaking: {text}")
-                speak(text)
+                _speak_with_lock(text)
 
                 requests.post(
                     f"{SERVER_URL}/mark-spoken",

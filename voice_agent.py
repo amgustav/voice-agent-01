@@ -69,9 +69,9 @@ def is_actionable(text, contacts):
 
 
 def parse_reply_command(text):
-    """Parse 'svara/svar [name] [message]' from text. Returns (name, message) or None."""
+    """Parse 'svara/svar [name] [message]' from anywhere in text. Returns (name, message) or None."""
     text = text.replace(",", "").strip()
-    match = re.match(r"(?i)(?:svara|svar)\s+(\w+)\s+(.+)", text)
+    match = re.search(r"(?i)(?:svara|svar)\s+(\w+)\s+(.+)", text)
     if match:
         return match.group(1).lower(), match.group(2)
     return None

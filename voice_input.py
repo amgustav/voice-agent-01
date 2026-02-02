@@ -16,11 +16,13 @@ MIN_RECORD_DURATION = 3.0
 MAX_RECORD_DURATION = 15.0
 SILENCE_DURATION = 1.5
 RECORD_TIMEOUT = 20.0
-TRANSCRIBE_TIMEOUT = 5.0
+TRANSCRIBE_TIMEOUT = 10.0
+SPEAK_LOCK_PATH = "/tmp/voice_agent_speaking.lock"
 
 VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
 
 _low_energy_count = 0
+_timeout_count = 0
 
 
 def _reset_audio(aggressive=False):
@@ -32,6 +34,21 @@ def _reset_audio(aggressive=False):
         time.sleep(2.0)
     else:
         time.sleep(0.5)
+
+
+def _wait_for_speaker_lock():
+    """Wait for speaker lock to be cleared before recording (max 10s)."""
+    if not os.path.exists(SPEAK_LOCK_PATH):
+        return
+    print("Väntar på att talaren ska bli klar...")
+    for _ in range(100):
+        if not os.path.exists(SPEAK_LOCK_PATH):
+            return
+        time.sleep(0.1)
+    try:
+        os.remove(SPEAK_LOCK_PATH)
+    except OSError:
+        pass
 
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
 
@@ -114,12 +131,21 @@ def _record_audio_inner(stop_event):
 
 def record_audio():
     """Record audio with timeout protection and aggressive mic reset."""
-    global _low_energy_count
+    global _low_energy_count, _timeout_count
 
     # Aggressive reset if 3 consecutive low-energy recordings
     if _low_energy_count >= 3:
         _reset_audio(aggressive=True)
         _low_energy_count = 0
+
+    # Auto-restart after 2 consecutive timeouts
+    if _timeout_count >= 2:
+        print("Startar om mikrofon...")
+        _reset_audio(aggressive=True)
+        _timeout_count = 0
+
+    # Wait for notification speaker to finish
+    _wait_for_speaker_lock()
 
     result = [None]
     error = [None]
@@ -136,15 +162,20 @@ def record_audio():
     thread.start()
     thread.join(timeout=RECORD_TIMEOUT)
 
-    if thread.is_alive():
+    timed_out = thread.is_alive()
+    if timed_out:
         print("Recording timed out.")
         stop_event.set()
         thread.join(timeout=2.0)
+        _timeout_count += 1
+        print(f"Timeout streak: {_timeout_count}/2")
+    else:
+        _timeout_count = 0
 
     # Full audio reset after EVERY recording
     _reset_audio()
 
-    if thread.is_alive():
+    if timed_out:
         return None
 
     if error[0]:
@@ -199,7 +230,7 @@ def _transcribe_whisper(wav_bytes, prompt):
         model="whisper-1",
         file=buf,
         language="sv",
-        prompt=prompt,
+        prompt="This is Swedish only. Transcribe in Swedish. " + prompt,
     )
     return result.text.strip()
 
@@ -312,8 +343,8 @@ def transcribe(audio, contacts=None):
     def run_deepgram():
         try:
             deepgram_result[0] = _transcribe_deepgram(wav_bytes)
-        except Exception as e:
-            print(f"Deepgram error: {e}")
+        except Exception:
+            pass
 
     t1 = threading.Thread(target=run_whisper, daemon=True)
     t2 = threading.Thread(target=run_deepgram, daemon=True)
