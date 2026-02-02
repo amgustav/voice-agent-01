@@ -125,6 +125,10 @@ def _record_audio_inner(stop_event):
     avg_energy = np.abs(audio).mean()
     print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {avg_energy:.4f}")
 
+    if avg_energy < ENERGY_THRESHOLD:
+        print("Audio too quiet, skipping transcription.")
+        return None
+
     _low_energy_count = 0
 
     return audio
