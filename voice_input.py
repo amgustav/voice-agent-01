@@ -20,17 +20,39 @@ VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skick
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
 
 _consecutive_timeouts = 0
+_consecutive_quiet = 0
+
+
+def _get_input_device():
+    """Query and select the input device explicitly, forcing a fresh connection."""
+    devices = sd.query_devices()
+    default_input = sd.default.device[0] if isinstance(sd.default.device, tuple) else sd.default.device
+    if default_input is None or default_input < 0:
+        for i, d in enumerate(devices):
+            if d['max_input_channels'] > 0:
+                default_input = i
+                break
+    return default_input
+
+
+def _reset_audio_soft():
+    """Reset the default input device between recordings."""
+    sd.stop()
+    sd.default.reset()
+    sd.default.device = (_get_input_device(), sd.default.device[1] if isinstance(sd.default.device, tuple) else None)
 
 
 def _reset_audio():
-    """Reinitialize the audio system after repeated failures."""
-    global _consecutive_timeouts
+    """Full audio system reset after repeated failures."""
+    global _consecutive_timeouts, _consecutive_quiet
     sd.stop()
-    sd.default.reset()
+    sd._terminate()
+    sd._initialize()
     gc.collect()
     time.sleep(1.0)
     _consecutive_timeouts = 0
-    print("Mikrofon återställd")
+    _consecutive_quiet = 0
+    print("Ljud återställt")
 
 
 def _record_audio_inner(stop_event):
@@ -44,8 +66,9 @@ def _record_audio_inner(stop_event):
     silent_count = 0
     speech_detected = False
 
+    device = _get_input_device()
     print("🎙 Speak now...")
-    stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32")
+    stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", device=device)
     try:
         stream.start()
         for _ in range(max_frames):
@@ -67,6 +90,7 @@ def _record_audio_inner(stop_event):
     finally:
         stream.stop()
         stream.close()
+        _reset_audio_soft()
 
     if not frames:
         return None
@@ -85,7 +109,7 @@ def _record_audio_inner(stop_event):
 
 def record_audio():
     """Record audio with timeout protection and microphone recovery."""
-    global _consecutive_timeouts
+    global _consecutive_timeouts, _consecutive_quiet
 
     result = [None]
     error = [None]
@@ -121,6 +145,15 @@ def record_audio():
         return None
 
     _consecutive_timeouts = 0
+
+    if result[0] is None:
+        _consecutive_quiet += 1
+        if _consecutive_quiet >= 2:
+            _reset_audio()
+        time.sleep(0.5)
+        return None
+
+    _consecutive_quiet = 0
     time.sleep(0.5)
     return result[0]
 
