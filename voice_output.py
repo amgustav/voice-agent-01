@@ -14,11 +14,18 @@ def speak(text):
         return
 
     client = ElevenLabs(api_key=api_key)
-    padded_text = text.rstrip() + "..."
+    cleaned = text.rstrip()
+    if cleaned and cleaned[-1] not in '.!?…':
+        cleaned += '.'
+    padded_text = cleaned + "..."
     audio = client.text_to_speech.convert(
         voice_id=MATHIAS_VOICE_ID,
         text=padded_text,
         model_id="eleven_multilingual_v2",
+        voice_settings={
+            "stability": 0.5,
+            "similarity_boost": 0.75,
+        },
     )
     play(audio)
     time.sleep(0.3)
