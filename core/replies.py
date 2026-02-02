@@ -127,7 +127,17 @@ def build_speech_text(reply):
         text = f"{name} vill byta till {new_time}"
     elif interpretation == "QUESTION":
         question = detail if detail else reply.get("message", "")
-        text = f"{name} frågar {question}"
+        # Extend short question words to prevent ElevenLabs voice cutoff
+        short_questions = {
+            "vart": "var ni ska ses",
+            "var": "var ni ska ses",
+            "när": "när det blir",
+        }
+        extended = short_questions.get(question.lower().strip("?.! "))
+        if extended:
+            text = f"{name} undrar {extended}"
+        else:
+            text = f"{name} frågar {question}"
     elif interpretation == "COUNTER":
         proposal = detail if detail else reply.get("message", "")
         text = f"{name} föreslår {proposal} istället"
