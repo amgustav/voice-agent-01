@@ -32,7 +32,7 @@ def save_replies(replies):
         json.dump(replies, f, indent=2)
 
 
-def store_reply(recipient, message, interpretation, context):
+def store_reply(recipient, message, interpretation, context, detail=None):
     with replies_lock:
         replies = load_replies()
         replies.append({
@@ -40,6 +40,7 @@ def store_reply(recipient, message, interpretation, context):
             "recipient": recipient,
             "message": message,
             "interpretation": interpretation,
+            "detail": detail,
             "context": {
                 "event": context.get("event", "") if context else "",
                 "time": context.get("time", "") if context else "",
@@ -74,17 +75,22 @@ def interpret_reply(client, message_body, context=None):
 
     response = client.messages.create(
         model=MODEL,
-        max_tokens=128,
+        max_tokens=256,
         system=(
             "You interpret SMS replies to a group event invitation (lunch, dinner, hangout, etc.).\n"
-            "Classify the reply as exactly one of: YES, NO, RESCHEDULE, OTHER.\n"
+            "Classify the reply as exactly one of: YES, NO, RESCHEDULE, QUESTION, COUNTER, OTHER.\n"
             "YES = confirmed/accepted. NO = declined. "
-            "RESCHEDULE = suggested a different time or day. "
+            "RESCHEDULE = suggested a different time or day (e.g. 'kan inte fredag, lördag istället?'). "
+            "QUESTION = asking for more info (e.g. 'vilken restaurang?', 'vart?', 'vilken tid?'). "
+            "COUNTER = proposing a different activity or format (e.g. 'hellre middag än lunch', 'kan vi köra bowling istället'). "
             "OTHER = unclear or unrelated.\n"
             + context_info +
+            "For RESCHEDULE: extract the new proposed time in 'detail'.\n"
+            "For QUESTION: extract what they are asking about in 'detail'.\n"
+            "For COUNTER: extract what they are proposing instead in 'detail'.\n"
             "Respond with ONLY a single valid JSON object. "
             "No explanation, no markdown, no code blocks.\n"
-            'Schema: {"classification": "YES"|"NO"|"RESCHEDULE"|"OTHER"}'
+            'Schema: {"classification": "YES"|"NO"|"RESCHEDULE"|"QUESTION"|"COUNTER"|"OTHER", "detail": string|null}'
         ),
         messages=[{"role": "user", "content": message_body}],
     )
@@ -96,9 +102,9 @@ def interpret_reply(client, message_body, context=None):
         raw = raw.strip()
     try:
         result = json.loads(raw)
-        return result.get("classification", "OTHER")
+        return result.get("classification", "OTHER"), result.get("detail")
     except json.JSONDecodeError:
-        return "OTHER"
+        return "OTHER", None
 
 
 @app.route("/save-context", methods=["POST"])
@@ -137,16 +143,16 @@ def webhook():
         print(f"[webhook] No context found for {display_name}")
 
     claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-    classification = interpret_reply(claude, body, context=context)
+    classification, detail = interpret_reply(claude, body, context=context)
 
-    print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification}')
+    print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
 
     event_info = ""
     if context:
         event = context.get("event", "")
-        time = context.get("time", "")
-        if event and time:
-            event_info = f" about {event} {time}"
+        time_str = context.get("time", "")
+        if event and time_str:
+            event_info = f" about {event} {time_str}"
         elif event:
             event_info = f" about {event}"
 
@@ -155,11 +161,18 @@ def webhook():
     elif classification == "NO":
         notification = f"{display_name} replied NO{event_info}"
     elif classification == "RESCHEDULE":
-        notification = f"{display_name} wants to RESCHEDULE{event_info}: {body}"
+        new_time = detail if detail else body
+        notification = f"{display_name} vill byta till {new_time} istället"
+    elif classification == "QUESTION":
+        question = detail if detail else body
+        notification = f"{display_name} frågar {question}"
+    elif classification == "COUNTER":
+        proposal = detail if detail else body
+        notification = f"{display_name} föreslår {proposal} istället"
     else:
-        notification = f"{display_name} replied (OTHER): {body}"
+        notification = f"{display_name} replied: {body}"
 
-    store_reply(display_name, body, classification, context)
+    store_reply(display_name, body, classification, context, detail=detail)
 
     my_number = os.getenv("MY_PHONE_NUMBER")
     if my_number:

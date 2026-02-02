@@ -21,12 +21,27 @@
     "tja, funkar lunch fredag?",
     "tja, kan vi ta lunch på fredag?"
   ],
+  "follow_up_examples": [
+    "aa lördag funkar bättre",
+    "tänkte sthlm brewing",
+    "ok vi kör middag istället",
+    "typ 18 nånting",
+    "aa det funkar",
+    "nä den dagen e kass",
+    "vi säger det"
+  ],
   "phrase_patterns": {
     "asking_to_meet": [
       "skulle vi kunna [activity]",
       "vad sägs om [activity]",
       "funkar [activity]",
       "kan vi ta [activity]"
+    ],
+    "follow_up_replies": [
+      "aa [agreement]",
+      "ok vi kör [alternative] istället",
+      "tänkte [answer]",
+      "typ [detail]"
     ]
   }
 }

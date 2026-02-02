@@ -1,5 +1,7 @@
+import json
 import os
 import argparse
+import re
 import anthropic
 import requests
 from datetime import datetime
@@ -12,7 +14,82 @@ from main import load_json, parse_intent, generate_message, send_sms
 
 load_dotenv()
 
+MODEL = "claude-sonnet-4-5-20250929"
 EXIT_WORDS = {"avsluta", "sluta", "quit"}
+
+
+def parse_reply_command(text):
+    """Parse 'svara [name] [message]' from text. Returns (name, message) or None."""
+    match = re.match(r"(?i)svara\s+(\w+)\s+(.+)", text.strip())
+    if match:
+        return match.group(1).lower(), match.group(2)
+    return None
+
+
+def generate_reply(client, voice_profile, message_intent):
+    """Generate a follow-up reply message in the user's texting style."""
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=256,
+        system=(
+            "You write SMS follow-up replies in Swedish matching a casual Swedish texting style. "
+            "Write like a 21-year-old Swedish guy replying to a friend in a conversation. "
+            "This is NOT a first message - it's a reply in an ongoing conversation. "
+            "Do NOT start with a greeting like 'tja'. Just reply naturally.\n"
+            "ALWAYS respond in Swedish. Follow these rules EXACTLY:\n"
+            f"Rules: {json.dumps(voice_profile['rules'])}\n"
+            f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
+            f"Follow-up reply examples for tone reference: {json.dumps(voice_profile.get('follow_up_examples', []))}\n"
+            f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
+            "Return ONLY the message text in Swedish. No quotes, no explanation."
+        ),
+        messages=[
+            {
+                "role": "user",
+                "content": f"Write a short casual reply that says: {message_intent}",
+            }
+        ],
+    )
+    raw = response.content[0].text.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
+        if raw.endswith("```"):
+            raw = raw[:-3]
+    return raw.strip()
+
+
+def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message):
+    """Handle 'svara [name] [message]' command."""
+    if name not in contacts:
+        print(f"Error: unknown contact: {name}")
+        speak(f"Känner inte till {name}")
+        return
+
+    phone = contacts[name]
+    reply_text = generate_reply(claude, voice_profile, message)
+    print(f"Reply to {name}: \"{reply_text}\"")
+
+    try:
+        sid = send_sms(twilio, twilio_number, phone, reply_text)
+        print(f"Sent reply to {name} ({phone}) — SID: {sid}")
+        try:
+            requests.post(
+                "https://adaptable-endurance-production-4f7e.up.railway.app/save-context",
+                json={
+                    "recipient": name,
+                    "phone": phone,
+                    "message": reply_text,
+                    "message_type": "reply",
+                    "timestamp": datetime.now().isoformat(),
+                },
+            )
+            print(f"Context synced to server for {name}")
+        except Exception as e:
+            print(f"Context sync failed for {name}: {e}")
+        speak(f"Svar skickat till {name}")
+    except Exception as e:
+        print(f"Failed to send reply to {name} ({phone}): {e}")
+        speak(f"Kunde inte skicka till {name}")
 
 
 def process_command(claude, twilio, twilio_number, voice_profile, contacts, text):
@@ -93,7 +170,12 @@ def main():
                     break
 
                 print("Bearbetar...")
-                process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+                reply_parsed = parse_reply_command(text)
+                if reply_parsed:
+                    name, message = reply_parsed
+                    process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
+                else:
+                    process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
                 print("Done.")
         except KeyboardInterrupt:
             print("\nAvslutar.")
@@ -102,7 +184,12 @@ def main():
         text = transcribe(audio)
         print(f"You said: \"{text}\"")
 
-        process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+        reply_parsed = parse_reply_command(text)
+        if reply_parsed:
+            name, message = reply_parsed
+            process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
+        else:
+            process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
         print("Done.")
 
 
