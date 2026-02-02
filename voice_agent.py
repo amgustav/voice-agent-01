@@ -18,7 +18,7 @@ load_dotenv()
 
 MODEL = "claude-sonnet-4-5-20250929"
 EXIT_WORDS = {"avsluta", "sluta", "quit"}
-COMMAND_WORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "skicka", "meddela"}
+COMMAND_WORDS = {"fråga", "fraga", "svara", "svar", "avsluta", "sluta", "skicka", "meddela"}
 
 
 def fuzzy_match_contact(word, contacts):
@@ -69,8 +69,8 @@ def is_actionable(text, contacts):
 
 
 def parse_reply_command(text):
-    """Parse 'svara [name] [message]' from text. Returns (name, message) or None."""
-    match = re.match(r"(?i)svara\s+(\w+)\s+(.+)", text.strip())
+    """Parse 'svara/svar [name] [message]' from text. Returns (name, message) or None."""
+    match = re.match(r"(?i)(?:svara|svar)\s+(\w+)\s+(.+)", text.strip())
     if match:
         return match.group(1).lower(), match.group(2)
     return None
