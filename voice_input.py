@@ -84,11 +84,17 @@ def _record_audio_inner(stop_event):
     silent_count = 0
     speech_detected = False
 
+    speaker_interrupted = False
     stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32")
     try:
         stream.start()
         for _ in range(max_frames):
             if stop_event.is_set():
+                break
+            # If speaker lock appears mid-recording, stop and discard
+            if os.path.exists(SPEAK_LOCK_PATH):
+                print("Speaker lock detected during recording - discarding audio")
+                speaker_interrupted = True
                 break
             data, _ = stream.read(frame_size)
             frames.append(data.copy())
@@ -106,6 +112,9 @@ def _record_audio_inner(stop_event):
     finally:
         stream.stop()
         stream.close()
+
+    if speaker_interrupted:
+        return None
 
     if not frames:
         _low_energy_count += 1

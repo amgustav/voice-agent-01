@@ -20,6 +20,8 @@ def _speak_with_lock(text):
             f.write("")
     except OSError:
         pass
+    # Wait for any in-progress recording to finish and get discarded
+    time.sleep(1.5)
     try:
         speak(text)
     finally:
