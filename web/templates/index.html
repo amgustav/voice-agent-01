@@ -338,14 +338,20 @@
                 if (resp.ok) {
                     const blob = await resp.blob();
                     const url = URL.createObjectURL(blob);
-                    const audio = new Audio(url);
+                    const audio = new Audio();
+                    audio.preload = 'auto';
+                    audio.src = url;
+                    // Wait for audio to fully load before playing
                     await new Promise(resolve => {
-                        audio.onended = resolve;
+                        audio.oncanplaythrough = resolve;
+                        audio.onerror = resolve;
+                    });
+                    // Play and wait for ended event + 500ms buffer
+                    await new Promise(resolve => {
+                        audio.onended = () => setTimeout(resolve, 500);
                         audio.onerror = resolve;
                         audio.play().catch(resolve);
                     });
-                    // Short delay after playback to prevent cut-off feeling
-                    await new Promise(r => setTimeout(r, 300));
                     URL.revokeObjectURL(url);
                 }
             } catch (e) {
