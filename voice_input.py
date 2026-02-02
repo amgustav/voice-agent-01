@@ -7,7 +7,7 @@ from openai import OpenAI
 SAMPLE_RATE = 16000
 SILENCE_THRESHOLD = 0.04
 SILENCE_DURATION = 2.0
-MIN_AUDIO_ENERGY = 0.01
+MIN_AUDIO_ENERGY = 0.02
 
 VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
 

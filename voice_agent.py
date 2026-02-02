@@ -16,6 +16,17 @@ load_dotenv()
 
 MODEL = "claude-sonnet-4-5-20250929"
 EXIT_WORDS = {"avsluta", "sluta", "quit"}
+COMMAND_WORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "skicka", "meddela"}
+
+
+def is_actionable(text, contacts):
+    """Check if transcription contains a known contact name or command word."""
+    words = text.strip().lower().rstrip(".!?,").split()
+    contact_names = {name.lower() for name in contacts}
+    for word in words:
+        if word in COMMAND_WORDS or word in contact_names:
+            return True
+    return False
 
 
 def parse_reply_command(text):
@@ -177,12 +188,17 @@ def main():
                     print("Avslutar.")
                     break
 
+                if not is_actionable(text, contacts):
+                    print(f"No valid command or contact found in: \"{text}\"")
+                    speak("Förstod inte, försök igen")
+                    continue
+
                 print("Bearbetar...")
                 reply_parsed = parse_reply_command(text)
                 if reply_parsed:
                     name, message = reply_parsed
                     if not message.strip():
-                        speak("Förstod inte, säg igen")
+                        speak("Förstod inte, försök igen")
                         continue
                     process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
                 else:
@@ -202,6 +218,10 @@ def main():
             return
 
         print(f"You said: \"{text}\"")
+
+        if not is_actionable(text, contacts):
+            print(f"No valid command or contact found in: \"{text}\"")
+            return
 
         reply_parsed = parse_reply_command(text)
         if reply_parsed:
