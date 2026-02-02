@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import threading
 import time
 
@@ -119,7 +120,12 @@ def build_speech_text(reply):
     time_str = context.get("time", "")
 
     if interpretation == "YES":
-        text = f"{name} sa ja"
+        msg = reply.get("message", "").strip()
+        msg_clean = re.sub(r'[^\w\s,.\-!?]', '', msg, flags=re.UNICODE).strip() if msg else ""
+        if msg_clean:
+            text = f"{name} säger {msg_clean}"
+        else:
+            text = f"{name} sa ja"
     elif interpretation == "NO":
         text = f"{name} kan inte"
     elif interpretation == "RESCHEDULE":

@@ -181,13 +181,7 @@ def process_command():
             errors.append(f"{recipient}: {e}")
 
     names = ", ".join(sent)
-    if intent.get("event"):
-        confirmation = f"Jag frågar {names} om {intent['event']}"
-        if intent.get("time"):
-            confirmation += f" på {intent['time']}"
-        confirmation += "."
-    else:
-        confirmation = f"Jag skickar till {names}."
+    confirmation = f"Jag skickar till {names}, {message}"
 
     return jsonify({
         "status": "sent" if sent else "failed",

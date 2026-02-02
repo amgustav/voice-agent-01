@@ -622,7 +622,11 @@
             const name = reply.recipient || 'unknown';
             const interp = reply.interpretation;
             const detail = reply.detail;
-            if (interp === 'YES') return name + ' sa ja';
+            if (interp === 'YES') {
+                const msg = (reply.message || '').replace(/[^\p{L}\p{N}\s,.\-!?]/gu, '').trim();
+                if (msg) return name + ' säger ' + msg;
+                return name + ' sa ja';
+            }
             if (interp === 'NO') return name + ' kan inte';
             if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid');
             if (interp === 'QUESTION') {
@@ -707,6 +711,13 @@
 
         initReplies();
         setInterval(loadReplies, 5000);
+
+        // Poll immediately when page becomes visible again (background tabs throttle setInterval)
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                loadReplies();
+            }
+        });
 
         // Register service worker
         if ('serviceWorker' in navigator) {

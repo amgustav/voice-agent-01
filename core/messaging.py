@@ -22,6 +22,8 @@ def generate_message(client, voice_profile, intent):
             f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
             f"Always start with this greeting: {voice_profile.get('greeting', '')}\n"
             f"Use these phrase patterns: {json.dumps(voice_profile.get('phrase_patterns', {}))}\n\n"
+            "IMPORTANT: Keep numeric time formats exactly as given (e.g. '7:30' stays '7:30', NOT 'sju trettio'). "
+            "Never spell out clock times as words.\n"
             "Return ONLY the message text in Swedish. No quotes, no explanation."
         ),
         messages=[
@@ -39,38 +41,11 @@ def generate_message(client, voice_profile, intent):
 
 
 def generate_reply(client, voice_profile, message_intent):
-    """Generate a follow-up reply in the user's texting style."""
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=256,
-        system=(
-            "You write SMS follow-up replies in Swedish matching a casual Swedish texting style. "
-            "Write like a 21-year-old Swedish guy replying to a friend in a conversation. "
-            "This is NOT a first message - it's a reply in an ongoing conversation. "
-            "Do NOT start with a greeting like 'tja'. Just reply naturally.\n"
-            "ALWAYS respond in Swedish. Follow these rules EXACTLY:\n"
-            f"Rules: {json.dumps(voice_profile['rules'])}\n"
-            f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
-            f"Follow-up reply examples for tone reference: {json.dumps(voice_profile.get('follow_up_examples', []))}\n"
-            f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n\n"
-            "CRITICAL: If the user is providing a direct answer to a question (like a place, time, or name), "
-            "just send that answer with minimal styling. Do NOT add agreement words like 'aa', 'visst', 'absolut', "
-            "'funkar', 'låter bra', 'sure', 'okej' etc. Those are what the OTHER person would say, not the user.\n"
-            "Example: if answering 'where?' with 'sthlm brewing', just send 'sthlm brewing' — NOT 'aa sthlm brewing funkar'.\n"
-            "Return ONLY the message text in Swedish. No quotes, no explanation."
-        ),
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    f"The user wants to reply with this content: {message_intent}\n"
-                    "Send it as-is with casual styling (lowercase, no punctuation). "
-                    "Do NOT add agreement phrases or change the meaning."
-                ),
-            }
-        ],
-    )
-    return strip_markdown_codeblock(response.content[0].text)
+    """Format a reply with minimal styling. Passes through the user's message
+    directly with casual formatting instead of reinterpreting via LLM."""
+    text = message_intent.strip().lower()
+    text = text.rstrip('.!?,')
+    return text if text else message_intent.strip()
 
 
 def send_sms(twilio_client, from_number, to_number, body):
