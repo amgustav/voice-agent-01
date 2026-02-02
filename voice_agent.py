@@ -214,12 +214,16 @@ def main():
         try:
             while True:
                 print("\nLyssnar...")
-                audio = record_audio()
+                try:
+                    audio = record_audio()
+                except Exception as e:
+                    print(f"Recording error: {e}")
+                    continue
                 if audio is None:
                     print("Ingen röst upptäckt, lyssnar igen...")
                     continue
 
-                text = transcribe(audio)
+                text = transcribe(audio, contacts)
                 if text is None:
                     speak("Förstod inte, säg igen")
                     continue
@@ -249,12 +253,16 @@ def main():
         except KeyboardInterrupt:
             print("\nAvslutar.")
     else:
-        audio = record_audio()
+        try:
+            audio = record_audio()
+        except Exception as e:
+            print(f"Recording error: {e}")
+            return
         if audio is None:
             print("Ingen röst upptäckt.")
             return
 
-        text = transcribe(audio)
+        text = transcribe(audio, contacts)
         if text is None:
             print("Kunde inte tolka inspelningen.")
             return
