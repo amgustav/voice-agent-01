@@ -52,7 +52,7 @@ def main():
 
     if sent:
         names = ", ".join(sent)
-        speak(f"Message sent to {names}")
+        speak(f"Meddelande skickat till {names}")
 
     print("Done.")
 
