@@ -293,16 +293,6 @@ def webhook():
 
     store_reply(display_name, body, classification, context, detail=detail)
 
-    my_number = os.getenv("MY_PHONE_NUMBER")
-    if my_number:
-        twilio_client = _get_twilio()
-        twilio_client.messages.create(
-            body=notification,
-            from_=_get_twilio_number(),
-            to=my_number,
-        )
-        print(f"Notification sent: {notification}")
-
     twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
     return Response(twiml, content_type="application/xml")
 
