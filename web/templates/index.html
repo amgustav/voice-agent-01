@@ -655,14 +655,18 @@
             const name = reply.recipient || 'unknown';
             const interp = reply.interpretation;
             const detail = reply.detail;
+            const msg = (reply.message || '').trim();
             if (interp === 'YES') {
-                if (detail) return name + ' sa ja. ' + detail;
-                return name + ' sa ja';
+                // Include essence of the reply for richer speech
+                const flavor = msg.replace(/^(ja|japp|jepp|jo|yes|sure|okej|ok|absolut|visst|självklart)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
+                if (flavor) return name + ' sa ja, ' + flavor + '.';
+                if (detail) return name + ' sa ja, ' + detail.replace(/[.!? ]+$/, '') + '.';
+                return name + ' sa ja.';
             }
-            if (interp === 'NO') return name + ' kan inte';
-            if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid');
+            if (interp === 'NO') return name + ' kan inte.';
+            if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid') + '.';
             if (interp === 'QUESTION') {
-                const question = detail || reply.message || '';
+                const question = detail || msg || '';
                 const shortQuestions = {
                     'vart': 'vill veta var ni ska ses',
                     'var': 'vill veta var ni ska ses',
@@ -671,11 +675,11 @@
                 };
                 const cleaned = question.toLowerCase().replace(/[?.! ]+$/g, '').trim();
                 const extended = shortQuestions[cleaned];
-                if (extended) return name + ' ' + extended;
-                return name + ' frågar ' + question;
+                if (extended) return name + ' ' + extended + '.';
+                return name + ' frågar ' + question.replace(/[.!? ]+$/, '') + '.';
             }
-            if (interp === 'COUNTER') return name + ' föreslår ' + (detail || reply.message) + ' istället';
-            return name + ' svarade: ' + reply.message;
+            if (interp === 'COUNTER') return name + ' föreslår ' + (detail || msg).replace(/[.!? ]+$/, '') + ' istället.';
+            return name + ' svarade ' + msg.replace(/[.!? ]+$/, '') + '.';
         }
 
         function renderReplies(replies) {

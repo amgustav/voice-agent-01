@@ -118,29 +118,40 @@ def interpret_reply(client, message_body, context=None):
         return "OTHER", None
 
 
+def _extract_reply_flavor(message):
+    """Extract meaningful content from a short reply, stripping leading yes-words."""
+    if not message:
+        return ""
+    msg = message.strip()
+    flavor = re.sub(
+        r'^(ja|japp|jepp|jo|yes|sure|okej|ok|absolut|visst|självklart)\s*[,.]?\s*',
+        '', msg, count=1, flags=re.IGNORECASE,
+    ).strip().rstrip('.!? ')
+    return flavor
+
+
 def build_speech_text(reply):
     """Format a reply for text-to-speech output."""
     name = reply.get("recipient", "Okänd")
     interpretation = reply.get("interpretation", "OTHER")
     detail = reply.get("detail")
-    context = reply.get("context", {})
-    event = context.get("event", "")
-    time_str = context.get("time", "")
+    message = reply.get("message", "")
 
     if interpretation == "YES":
-        if detail:
-            text = f"{name} sa ja. {detail}"
+        flavor = _extract_reply_flavor(message)
+        if flavor:
+            text = f"{name} sa ja, {flavor}."
+        elif detail:
+            text = f"{name} sa ja, {detail.rstrip('.!? ')}."
         else:
-            text = f"{name} sa ja"
+            text = f"{name} sa ja."
     elif interpretation == "NO":
-        text = f"{name} kan inte"
+        text = f"{name} kan inte."
     elif interpretation == "RESCHEDULE":
         new_time = detail if detail else "en annan tid"
-        text = f"{name} vill byta till {new_time}"
+        text = f"{name} vill byta till {new_time}."
     elif interpretation == "QUESTION":
-        question = detail if detail else reply.get("message", "")
-        # Rephrase questions so spoken text never ends on a short word
-        # (e.g. "vart" causes breathing sounds in ElevenLabs)
+        question = detail if detail else message
         short_questions = {
             "vart": "vill veta var ni ska ses",
             "var": "vill veta var ni ska ses",
@@ -150,13 +161,13 @@ def build_speech_text(reply):
         cleaned = question.lower().strip("?.! ")
         extended = short_questions.get(cleaned)
         if extended:
-            text = f"{name} {extended}"
+            text = f"{name} {extended}."
         else:
-            text = f"{name} frågar {question}"
+            text = f"{name} frågar {question.rstrip('.!? ')}."
     elif interpretation == "COUNTER":
-        proposal = detail if detail else reply.get("message", "")
-        text = f"{name} föreslår {proposal} istället"
+        proposal = detail if detail else message
+        text = f"{name} föreslår {proposal.rstrip('.!? ')} istället."
     else:
-        text = f"{name} svarade: {reply.get('message', '')}"
+        text = f"{name} svarade {message.rstrip('.!? ')}."
 
     return text
