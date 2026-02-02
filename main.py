@@ -3,6 +3,7 @@ import json
 import os
 
 import anthropic
+import requests
 from dotenv import load_dotenv
 from twilio.rest import Client
 
@@ -106,6 +107,8 @@ def main():
         print("Error: missing environment variables. Check your .env file.")
         sys.exit(1)
 
+    railway_url = os.getenv("RAILWAY_URL")
+
     voice_profile = load_json("voice_profile.json")
     contacts = load_json("contacts.json")
 
@@ -136,6 +139,21 @@ def main():
                 event=intent["event"],
                 time=intent.get("time"),
             )
+            if railway_url:
+                try:
+                    requests.post(
+                        f"{railway_url}/save-context",
+                        json={
+                            "recipient": recipient,
+                            "message": message,
+                            "message_type": "invite",
+                            "event": intent["event"],
+                            "time": intent.get("time"),
+                        },
+                        timeout=5,
+                    )
+                except requests.RequestException as e:
+                    print(f"Warning: failed to sync context to Railway: {e}")
             print(f"Sent to {recipient} ({phone}) — SID: {sid}")
         except Exception as e:
             print(f"Failed to send to {recipient} ({phone}): {e}")

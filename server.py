@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from flask import Flask, request, Response
 from twilio.rest import Client
 
-from context import get_recent_context
+from context import get_recent_context, save_context
 
 load_dotenv()
 
@@ -64,6 +64,22 @@ def interpret_reply(client, message_body, context=None):
         return result.get("classification", "OTHER")
     except json.JSONDecodeError:
         return "OTHER"
+
+
+@app.route("/save-context", methods=["POST"])
+def save_context_endpoint():
+    data = request.get_json()
+    if not data or "recipient" not in data:
+        return {"error": "missing recipient"}, 400
+
+    save_context(
+        data["recipient"],
+        data.get("message", ""),
+        message_type=data.get("message_type", "invite"),
+        event=data.get("event"),
+        time=data.get("time"),
+    )
+    return {"status": "ok"}, 200
 
 
 @app.route("/webhook", methods=["POST"])
