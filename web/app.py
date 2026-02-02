@@ -59,8 +59,8 @@ def speak_endpoint():
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.7,
-            "similarity_boost": 0.5,
+            "stability": 0.85,
+            "similarity_boost": 0.4,
             "style": 0.0,
             "use_speaker_boost": True,
         },
@@ -152,8 +152,11 @@ def process_command():
     names = ", ".join(sent)
     if intent.get("event"):
         confirmation = f"Jag frågar {names} om {intent['event']}"
+        if intent.get("time"):
+            confirmation += f" på {intent['time']}"
+        confirmation += "."
     else:
-        confirmation = f"Jag skickar till {names}"
+        confirmation = f"Jag skickar till {names}."
 
     return jsonify({
         "status": "sent" if sent else "failed",

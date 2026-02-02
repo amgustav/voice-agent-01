@@ -33,7 +33,10 @@ def parse_intent(client, user_input):
             "Schema: {\"event\": string, \"time\": string, \"recipients\": [string]}\n"
             "Recipient names should be lowercase. "
             "If no time is mentioned, set time to null. "
-            "If no event is clear, use the full input as the event."
+            "If no event is clear, use the full input as the event.\n"
+            "The event field MUST be a noun phrase suitable for use after 'om' in Swedish. "
+            "Use nouns, not verbs: 'lunch' not 'luncha', 'middag' not 'äta middag', "
+            "'padel' not 'spela padel'."
         ),
         messages=[{"role": "user", "content": user_input}],
     )
