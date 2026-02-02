@@ -563,7 +563,11 @@
                 if (data.text) {
                     setStatus('Du sa: "' + data.text + '"');
                     document.getElementById('textInput').value = data.text;
-                    document.getElementById('retryBtn').classList.remove('hidden');
+                    // Only show retry if transcription looks suspicious
+                    const t = data.text.trim();
+                    if (t.length <= 2 || t === '...' || t === '.' || t === '…') {
+                        document.getElementById('retryBtn').classList.remove('hidden');
+                    }
                     await sendCommand(data.text);
                 } else {
                     setStatus('Kunde inte transkribera', 'error');
