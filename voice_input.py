@@ -2,17 +2,15 @@ import io
 import threading
 import numpy as np
 import sounddevice as sd
-import webrtcvad
 from openai import OpenAI
 
 
 SAMPLE_RATE = 16000
-MIN_AUDIO_ENERGY = 0.009
-VAD_AGGRESSIVENESS = 3
-VAD_FRAME_MS = 30
-SILENCE_AFTER_SPEECH = 1.5
-MIN_RECORD_DURATION = 4.0
+ENERGY_THRESHOLD = 0.008
+FRAME_MS = 30
+MIN_RECORD_DURATION = 3.0
 MAX_RECORD_DURATION = 15.0
+SILENCE_DURATION = 1.5
 RECORD_TIMEOUT = 20.0
 
 VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
@@ -21,34 +19,33 @@ BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, m�
 
 
 def _record_audio_inner(stop_event):
-    """Record audio with VAD-based silence detection and max duration."""
-    vad = webrtcvad.Vad(VAD_AGGRESSIVENESS)
-    frame_size = int(SAMPLE_RATE * VAD_FRAME_MS / 1000)
-    max_frames = int(MAX_RECORD_DURATION * 1000 / VAD_FRAME_MS)
-    silence_frames = int(SILENCE_AFTER_SPEECH * 1000 / VAD_FRAME_MS)
+    """Record audio with energy-based silence detection."""
+    frame_size = int(SAMPLE_RATE * FRAME_MS / 1000)
+    max_frames = int(MAX_RECORD_DURATION * 1000 / FRAME_MS)
+    min_frames = int(MIN_RECORD_DURATION * 1000 / FRAME_MS)
+    silence_frames = int(SILENCE_DURATION * 1000 / FRAME_MS)
 
     frames = []
     silent_count = 0
     speech_detected = False
 
+    print("🎙 Speak now...")
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32") as stream:
-        print("🎙 Speak now...")
         for _ in range(max_frames):
             if stop_event.is_set():
                 break
             data, _ = stream.read(frame_size)
             frames.append(data.copy())
 
-            pcm = (data * 32767).astype(np.int16).tobytes()
-            is_speech = vad.is_speech(pcm, SAMPLE_RATE)
+            energy = np.abs(data).mean()
 
-            if is_speech:
+            if energy >= ENERGY_THRESHOLD:
                 speech_detected = True
                 silent_count = 0
             else:
                 silent_count += 1
 
-            if speech_detected and silent_count >= silence_frames:
+            if speech_detected and len(frames) >= min_frames and silent_count >= silence_frames:
                 break
 
     if not frames:
@@ -56,10 +53,10 @@ def _record_audio_inner(stop_event):
 
     audio = np.concatenate(frames)
     duration = len(audio) / SAMPLE_RATE
-    energy = np.abs(audio).mean()
-    print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {energy:.4f}")
+    avg_energy = np.abs(audio).mean()
+    print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {avg_energy:.4f}")
 
-    if energy < MIN_AUDIO_ENERGY:
+    if avg_energy < ENERGY_THRESHOLD:
         print("Audio too quiet, skipping transcription.")
         return None
 
