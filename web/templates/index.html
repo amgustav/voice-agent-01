@@ -627,14 +627,20 @@
                     await speakText(data.confirmation);
                 }
 
-                if (data.type === 'reply') {
+                if (data.type === 'check_status') {
+                    setResult('Kollade status för ' + data.recipient, 'success');
+                } else if (data.type === 'reply') {
                     setResult('Svar till ' + data.recipient + ': "' + data.message + '"', 'success');
+                } else if (data.type === 'exit') {
+                    // no result to show
                 } else {
                     const recipients = (data.sent_to || []).join(', ');
                     setResult('Skickat till ' + recipients + ': "' + data.message + '"', 'success');
                 }
 
-                await speakText('Skickat');
+                if (data.speak_skickat) {
+                    await speakText('Skickat');
+                }
                 setStatus('Done', 'success');
                 document.getElementById('retryBtn').classList.add('hidden');
             } catch (e) {

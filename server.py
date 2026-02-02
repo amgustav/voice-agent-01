@@ -179,6 +179,7 @@ def process_command():
                 "recipient": matched,
                 "message": reply_text,
                 "confirmation": confirmation,
+                "speak_skickat": True,
             })
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
@@ -208,6 +209,7 @@ def process_command():
                 "sent_to": [matched],
                 "errors": [],
                 "confirmation": confirmation,
+                "speak_skickat": True,
             })
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
@@ -234,6 +236,7 @@ def process_command():
             "type": "check_status",
             "recipient": matched,
             "confirmation": speech,
+            "speak_skickat": False,
         })
 
     elif intent_type == "EXIT":
