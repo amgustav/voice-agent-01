@@ -57,8 +57,10 @@ def load_json(path):
 
 
 def lookup_contact(phone_number, contacts):
+    digits = ''.join(c for c in phone_number if c.isdigit())
     for name, number in contacts.items():
-        if number == phone_number:
+        contact_digits = ''.join(c for c in number if c.isdigit())
+        if contact_digits == digits and digits:
             return name
     return None
 
