@@ -52,13 +52,21 @@ def generate_reply(client, voice_profile, message_intent):
             f"Rules: {json.dumps(voice_profile['rules'])}\n"
             f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
             f"Follow-up reply examples for tone reference: {json.dumps(voice_profile.get('follow_up_examples', []))}\n"
-            f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
+            f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n\n"
+            "CRITICAL: If the user is providing a direct answer to a question (like a place, time, or name), "
+            "just send that answer with minimal styling. Do NOT add agreement words like 'aa', 'visst', 'absolut', "
+            "'funkar', 'låter bra', 'sure', 'okej' etc. Those are what the OTHER person would say, not the user.\n"
+            "Example: if answering 'where?' with 'sthlm brewing', just send 'sthlm brewing' — NOT 'aa sthlm brewing funkar'.\n"
             "Return ONLY the message text in Swedish. No quotes, no explanation."
         ),
         messages=[
             {
                 "role": "user",
-                "content": f"Write a short casual reply that says: {message_intent}",
+                "content": (
+                    f"The user wants to reply with this content: {message_intent}\n"
+                    "Send it as-is with casual styling (lowercase, no punctuation). "
+                    "Do NOT add agreement phrases or change the meaning."
+                ),
             }
         ],
     )
