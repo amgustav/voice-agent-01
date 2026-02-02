@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Agent</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        h1 {
+            font-size: 1.25rem;
+            font-weight: 500;
+            color: #888;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        /* Mic button */
+        .mic-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 1rem 0;
+        }
+
+        .mic-btn {
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            border: 2px solid #333;
+            background: #161616;
+            color: #888;
+            font-size: 2.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mic-btn:hover {
+            border-color: #555;
+            background: #1a1a1a;
+        }
+
+        .mic-btn.recording {
+            border-color: #e53e3e;
+            background: #1a0a0a;
+            color: #e53e3e;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .mic-btn.processing {
+            border-color: #d69e2e;
+            color: #d69e2e;
+            cursor: wait;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.3); }
+            50% { box-shadow: 0 0 0 16px rgba(229, 62, 62, 0); }
+        }
+
+        .mic-label {
+            font-size: 0.8rem;
+            color: #555;
+        }
+
+        /* Text input */
+        .input-row {
+            width: 100%;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .input-row input {
+            flex: 1;
+            padding: 0.6rem 0.75rem;
+            background: #161616;
+            border: 1px solid #2a2a2a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .input-row input:focus {
+            border-color: #444;
+        }
+
+        .input-row input::placeholder {
+            color: #444;
+        }
+
+        .input-row button {
+            padding: 0.6rem 1rem;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 6px;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .input-row button:hover {
+            background: #222;
+            border-color: #444;
+            color: #ddd;
+        }
+
+        /* Status & Result */
+        .panel {
+            width: 100%;
+            background: #111;
+            border: 1px solid #1e1e1e;
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .panel-header {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.5rem;
+        }
+
+        .panel-body {
+            font-size: 0.9rem;
+            color: #999;
+            line-height: 1.5;
+        }
+
+        .panel-body.success { color: #68d391; }
+        .panel-body.error { color: #fc8181; }
+
+        /* Replies */
+        .reply-item {
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #1a1a1a;
+            font-size: 0.85rem;
+        }
+
+        .reply-item:last-child { border-bottom: none; }
+
+        .reply-name {
+            font-weight: 600;
+            color: #bbb;
+        }
+
+        .reply-badge {
+            display: inline-block;
+            padding: 0.1rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-left: 0.4rem;
+        }
+
+        .badge-yes { background: #22543d; color: #68d391; }
+        .badge-no { background: #742a2a; color: #fc8181; }
+        .badge-reschedule { background: #744210; color: #f6e05e; }
+        .badge-question { background: #2a4365; color: #90cdf4; }
+        .badge-counter { background: #44337a; color: #b794f4; }
+        .badge-other { background: #1a1a2e; color: #888; }
+
+        .reply-msg {
+            color: #666;
+            margin-top: 0.2rem;
+        }
+
+        .empty-state {
+            color: #333;
+            font-style: italic;
+            font-size: 0.85rem;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Voice Agent</h1>
+
+        <div class="mic-area">
+            <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
+                <span id="micIcon">&#x1f3a4;</span>
+            </button>
+            <span class="mic-label" id="micLabel">Tap to speak</span>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="textInput" placeholder="or type a command..."
+                   onkeydown="if(event.key==='Enter')sendText()">
+            <button onclick="sendText()">Send</button>
+        </div>
+
+        <div class="panel" id="statusPanel">
+            <div class="panel-header">Status</div>
+            <div class="panel-body" id="statusBody">Ready</div>
+        </div>
+
+        <div class="panel hidden" id="resultPanel">
+            <div class="panel-header">Result</div>
+            <div class="panel-body" id="resultBody"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">Replies</div>
+            <div id="repliesBody">
+                <div class="empty-state">No replies yet</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let audioCtx = null;
+        let stream = null;
+        let processor = null;
+        let audioChunks = [];
+        let recording = false;
+
+        const micBtn = document.getElementById('micBtn');
+        const micLabel = document.getElementById('micLabel');
+        const statusBody = document.getElementById('statusBody');
+        const resultPanel = document.getElementById('resultPanel');
+        const resultBody = document.getElementById('resultBody');
+
+        function setStatus(msg, cls) {
+            statusBody.textContent = msg;
+            statusBody.className = 'panel-body' + (cls ? ' ' + cls : '');
+        }
+
+        function setResult(msg, cls) {
+            resultPanel.classList.remove('hidden');
+            resultBody.textContent = msg;
+            resultBody.className = 'panel-body' + (cls ? ' ' + cls : '');
+        }
+
+        // WAV encoding
+        function writeString(view, offset, str) {
+            for (let i = 0; i < str.length; i++) {
+                view.setUint8(offset + i, str.charCodeAt(i));
+            }
+        }
+
+        function encodeWAV(samples, sampleRate) {
+            const buf = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buf);
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + samples.length * 2, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, samples.length * 2, true);
+            let off = 44;
+            for (let i = 0; i < samples.length; i++) {
+                const s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+                off += 2;
+            }
+            return new Blob([buf], { type: 'audio/wav' });
+        }
+
+        async function toggleRecording() {
+            if (recording) {
+                stopRecording();
+            } else {
+                await startRecording();
+            }
+        }
+
+        async function startRecording() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (e) {
+                setStatus('Microphone access denied', 'error');
+                return;
+            }
+
+            audioCtx = new AudioContext();
+            const source = audioCtx.createMediaStreamSource(stream);
+            processor = audioCtx.createScriptProcessor(4096, 1, 1);
+            audioChunks = [];
+            recording = true;
+
+            processor.onaudioprocess = function(e) {
+                if (recording) {
+                    audioChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+                }
+            };
+
+            source.connect(processor);
+            processor.connect(audioCtx.destination);
+
+            micBtn.className = 'mic-btn recording';
+            micLabel.textContent = 'Recording... tap to stop';
+            setStatus('Listening...');
+        }
+
+        async function stopRecording() {
+            recording = false;
+            const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+
+            if (processor) processor.disconnect();
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            if (audioCtx) audioCtx.close();
+
+            micBtn.className = 'mic-btn processing';
+            micLabel.textContent = 'Processing...';
+            setStatus('Transcribing...');
+
+            // Merge chunks
+            let length = audioChunks.reduce((a, c) => a + c.length, 0);
+            let samples = new Float32Array(length);
+            let offset = 0;
+            for (let chunk of audioChunks) {
+                samples.set(chunk, offset);
+                offset += chunk.length;
+            }
+
+            const wavBlob = encodeWAV(samples, sampleRate);
+            const formData = new FormData();
+            formData.append('audio', wavBlob, 'recording.wav');
+
+            try {
+                const resp = await fetch('/transcribe', { method: 'POST', body: formData });
+                const data = await resp.json();
+
+                if (data.text) {
+                    setStatus('You said: "' + data.text + '"');
+                    document.getElementById('textInput').value = data.text;
+                    await sendCommand(data.text);
+                } else {
+                    setStatus('Could not transcribe audio', 'error');
+                }
+            } catch (e) {
+                setStatus('Transcription failed: ' + e.message, 'error');
+            }
+
+            micBtn.className = 'mic-btn';
+            micLabel.textContent = 'Tap to speak';
+        }
+
+        async function sendText() {
+            const input = document.getElementById('textInput');
+            const text = input.value.trim();
+            if (!text) return;
+            await sendCommand(text);
+        }
+
+        async function sendCommand(text) {
+            setStatus('Processing command...');
+            try {
+                const resp = await fetch('/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text }),
+                });
+                const data = await resp.json();
+
+                if (data.error) {
+                    setResult(data.error, 'error');
+                    setStatus('Failed', 'error');
+                } else if (data.type === 'reply') {
+                    setResult('Reply sent to ' + data.recipient + ': "' + data.message + '"', 'success');
+                    setStatus('Reply sent', 'success');
+                } else {
+                    const recipients = (data.sent_to || []).join(', ');
+                    setResult('Sent to ' + recipients + ': "' + data.message + '"', 'success');
+                    setStatus('Message sent', 'success');
+                }
+            } catch (e) {
+                setResult('Request failed: ' + e.message, 'error');
+                setStatus('Error', 'error');
+            }
+        }
+
+        // Poll replies
+        const BADGE_CLASS = {
+            'YES': 'badge-yes', 'NO': 'badge-no',
+            'RESCHEDULE': 'badge-reschedule', 'QUESTION': 'badge-question',
+            'COUNTER': 'badge-counter', 'OTHER': 'badge-other',
+        };
+
+        async function loadReplies() {
+            try {
+                const resp = await fetch('/replies');
+                const replies = await resp.json();
+                const container = document.getElementById('repliesBody');
+
+                if (!replies.length) {
+                    container.innerHTML = '<div class="empty-state">No replies yet</div>';
+                    return;
+                }
+
+                // Show most recent first, limit to 20
+                const recent = replies.slice(-20).reverse();
+                container.innerHTML = recent.map(r => {
+                    const cls = BADGE_CLASS[r.interpretation] || 'badge-other';
+                    return '<div class="reply-item">'
+                        + '<span class="reply-name">' + esc(r.recipient) + '</span>'
+                        + '<span class="reply-badge ' + cls + '">' + esc(r.interpretation) + '</span>'
+                        + '<div class="reply-msg">' + esc(r.message) + '</div>'
+                        + '</div>';
+                }).join('');
+            } catch (e) {
+                // silent
+            }
+        }
+
+        function esc(s) {
+            const d = document.createElement('div');
+            d.textContent = s || '';
+            return d.innerHTML;
+        }
+
+        // Poll every 5 seconds
+        loadReplies();
+        setInterval(loadReplies, 5000);
+    </script>
+</body>
+</html>

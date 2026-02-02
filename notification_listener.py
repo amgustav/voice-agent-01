@@ -5,6 +5,7 @@ import requests
 from dotenv import load_dotenv
 
 from voice_output import speak
+from core.replies import build_speech_text
 
 load_dotenv()
 
@@ -20,7 +21,6 @@ def _speak_with_lock(text):
             f.write("")
     except OSError:
         pass
-    # Wait for any in-progress recording to finish and get discarded
     time.sleep(1.5)
     try:
         speak(text)
@@ -30,41 +30,6 @@ def _speak_with_lock(text):
             os.remove(SPEAK_LOCK_PATH)
         except OSError:
             pass
-
-
-def build_speech_text(reply):
-    name = reply.get("recipient", "Okänd")
-    interpretation = reply.get("interpretation", "OTHER")
-    detail = reply.get("detail")
-    context = reply.get("context", {})
-    event = context.get("event", "")
-    time_str = context.get("time", "")
-
-    if interpretation == "YES":
-        text = f"{name} svarade ja"
-        if event:
-            text += f" på {event}"
-            if time_str:
-                text += f" {time_str}"
-    elif interpretation == "NO":
-        text = f"{name} svarade nej"
-        if event:
-            text += f" på {event}"
-            if time_str:
-                text += f" {time_str}"
-    elif interpretation == "RESCHEDULE":
-        new_time = detail if detail else "en annan tid"
-        text = f"{name} vill byta till {new_time} istället"
-    elif interpretation == "QUESTION":
-        question = detail if detail else reply.get("message", "")
-        text = f"{name} frågar {question}"
-    elif interpretation == "COUNTER":
-        proposal = detail if detail else reply.get("message", "")
-        text = f"{name} föreslår {proposal} istället"
-    else:
-        text = f"{name} svarade: {reply.get('message', '')}"
-
-    return text
 
 
 def poll():

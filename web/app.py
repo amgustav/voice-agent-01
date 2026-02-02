@@ -1,0 +1,171 @@
+import os
+
+import anthropic
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request
+from twilio.rest import Client
+
+from core.contacts import fuzzy_match_contact, load_json, resolve_recipients
+from core.intent import is_actionable, parse_intent, parse_reply_command
+from core.messaging import generate_message, generate_reply, save_context, send_sms
+from core.replies import load_replies
+from core.transcription import transcribe_wav_bytes
+
+load_dotenv()
+
+app = Flask(__name__)
+
+
+def _get_claude():
+    return anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+
+
+def _get_twilio():
+    return Client(
+        os.getenv("TWILIO_ACCOUNT_SID"),
+        os.getenv("TWILIO_AUTH_TOKEN"),
+    )
+
+
+def _get_twilio_number():
+    return os.getenv("TWILIO_PHONE_NUMBER")
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/transcribe", methods=["POST"])
+def transcribe_audio():
+    """Receive audio blob, return transcription."""
+    if "audio" not in request.files:
+        return jsonify({"error": "no audio file"}), 400
+
+    audio_file = request.files["audio"]
+    wav_bytes = audio_file.read()
+    contacts = load_json("contacts.json")
+    text = transcribe_wav_bytes(wav_bytes, contacts)
+
+    if not text:
+        return jsonify({"error": "could not transcribe", "text": None}), 200
+
+    return jsonify({"text": text})
+
+
+@app.route("/command", methods=["POST"])
+def process_command():
+    """Receive text command, process it, send SMS."""
+    data = request.get_json()
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({"error": "empty command"}), 400
+
+    contacts = load_json("contacts.json")
+    voice_profile = load_json("voice_profile.json")
+    claude = _get_claude()
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+
+    # Check for reply command (svara [name] [message])
+    reply_parsed = parse_reply_command(text)
+    if reply_parsed:
+        name, message_intent = reply_parsed
+        matched = fuzzy_match_contact(name, contacts)
+        if not matched:
+            return jsonify({"error": f"unknown contact: {name}"}), 400
+
+        phone = contacts[matched]
+        reply_text = generate_reply(claude, voice_profile, message_intent)
+        try:
+            send_sms(twilio, twilio_number, phone, reply_text)
+            save_context(matched, reply_text, message_type="reply")
+            return jsonify({
+                "status": "sent",
+                "type": "reply",
+                "recipient": matched,
+                "message": reply_text,
+            })
+        except Exception as e:
+            return jsonify({"error": f"failed to send: {e}"}), 500
+
+    # Regular command
+    try:
+        intent = parse_intent(claude, text)
+    except Exception as e:
+        return jsonify({"error": f"failed to parse intent: {e}"}), 500
+
+    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
+    if unresolved:
+        return jsonify({"error": f"unknown contacts: {', '.join(unresolved)}"}), 400
+
+    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
+    message = generate_message(claude, voice_profile, intent)
+
+    sent = []
+    errors = []
+    for recipient in intent["recipients"]:
+        phone = contacts[recipient]
+        try:
+            send_sms(twilio, twilio_number, phone, message)
+            save_context(recipient, message, message_type="invite",
+                         event=intent.get("event"), time=intent.get("time"))
+            sent.append(recipient)
+        except Exception as e:
+            errors.append(f"{recipient}: {e}")
+
+    return jsonify({
+        "status": "sent" if sent else "failed",
+        "type": "command",
+        "message": message,
+        "event": intent.get("event"),
+        "time": intent.get("time"),
+        "sent_to": sent,
+        "errors": errors,
+    })
+
+
+@app.route("/replies", methods=["GET"])
+def get_replies():
+    """Return all replies."""
+    replies = load_replies()
+    return jsonify(replies)
+
+
+@app.route("/reply", methods=["POST"])
+def send_reply():
+    """Send a reply (svara command)."""
+    data = request.get_json()
+    name = data.get("name", "").strip()
+    message_intent = data.get("message", "").strip()
+
+    if not name or not message_intent:
+        return jsonify({"error": "name and message required"}), 400
+
+    contacts = load_json("contacts.json")
+    voice_profile = load_json("voice_profile.json")
+    claude = _get_claude()
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+
+    matched = fuzzy_match_contact(name, contacts)
+    if not matched:
+        return jsonify({"error": f"unknown contact: {name}"}), 400
+
+    phone = contacts[matched]
+    reply_text = generate_reply(claude, voice_profile, message_intent)
+
+    try:
+        send_sms(twilio, twilio_number, phone, reply_text)
+        save_context(matched, reply_text, message_type="reply")
+        return jsonify({
+            "status": "sent",
+            "recipient": matched,
+            "message": reply_text,
+        })
+    except Exception as e:
+        return jsonify({"error": f"failed to send: {e}"}), 500
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5001)

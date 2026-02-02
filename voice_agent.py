@@ -1,9 +1,8 @@
-import json
 import os
 import signal
 import sys
 import argparse
-import re
+
 import anthropic
 import requests
 from datetime import datetime
@@ -12,101 +11,13 @@ from twilio.rest import Client
 
 from voice_input import record_audio, transcribe, cleanup_audio
 from voice_output import speak
-from main import load_json, parse_intent, generate_message, send_sms
+from core.contacts import load_json, fuzzy_match_contact, resolve_recipients
+from core.intent import parse_intent, parse_reply_command, is_actionable, is_exit_command
+from core.messaging import generate_message, generate_reply, send_sms
 
 load_dotenv()
 
-MODEL = "claude-sonnet-4-5-20250929"
-EXIT_WORDS = {"avsluta", "sluta", "quit"}
-COMMAND_WORDS = {"fråga", "fraga", "svara", "svar", "avsluta", "sluta", "skicka", "meddela"}
-
-
-def fuzzy_match_contact(word, contacts):
-    """Match a misheard name to a known contact using prefix similarity.
-
-    Returns the matched contact name or None.
-    """
-    word = word.lower()
-    contact_names = {name.lower(): name for name in contacts}
-    if word in contact_names:
-        return contact_names[word]
-    for name, original in contact_names.items():
-        prefix = word[:3] if len(word) >= 3 else word
-        if len(prefix) >= 3 and (name.startswith(prefix) or word.startswith(name[:3])):
-            return original
-    return None
-
-
-def resolve_recipients(recipients, contacts):
-    """Resolve a list of recipient names using fuzzy matching.
-
-    Returns (resolved_dict, unresolved_list) where resolved_dict maps
-    original names to their matched contact names.
-    """
-    resolved = {}
-    unresolved = []
-    for name in recipients:
-        if name in contacts:
-            resolved[name] = name
-        else:
-            match = fuzzy_match_contact(name, contacts)
-            if match:
-                resolved[name] = match
-            else:
-                unresolved.append(name)
-    return resolved, unresolved
-
-
-def is_actionable(text, contacts):
-    """Check if transcription contains a known contact name or command word."""
-    words = text.strip().lower().rstrip(".!?,").split()
-    for word in words:
-        if word in COMMAND_WORDS:
-            return True
-        if fuzzy_match_contact(word, contacts):
-            return True
-    return False
-
-
-def parse_reply_command(text):
-    """Parse 'svara/svar [name] [message]' from anywhere in text. Returns (name, message) or None."""
-    text = text.replace(",", "").strip()
-    match = re.search(r"(?i)(?:svara|svar)\s+(\w+)\s+(.+)", text)
-    if match:
-        return match.group(1).lower(), match.group(2)
-    return None
-
-
-def generate_reply(client, voice_profile, message_intent):
-    """Generate a follow-up reply message in the user's texting style."""
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=256,
-        system=(
-            "You write SMS follow-up replies in Swedish matching a casual Swedish texting style. "
-            "Write like a 21-year-old Swedish guy replying to a friend in a conversation. "
-            "This is NOT a first message - it's a reply in an ongoing conversation. "
-            "Do NOT start with a greeting like 'tja'. Just reply naturally.\n"
-            "ALWAYS respond in Swedish. Follow these rules EXACTLY:\n"
-            f"Rules: {json.dumps(voice_profile['rules'])}\n"
-            f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
-            f"Follow-up reply examples for tone reference: {json.dumps(voice_profile.get('follow_up_examples', []))}\n"
-            f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
-            "Return ONLY the message text in Swedish. No quotes, no explanation."
-        ),
-        messages=[
-            {
-                "role": "user",
-                "content": f"Write a short casual reply that says: {message_intent}",
-            }
-        ],
-    )
-    raw = response.content[0].text.strip()
-    if raw.startswith("```"):
-        raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
-        if raw.endswith("```"):
-            raw = raw[:-3]
-    return raw.strip()
+RAILWAY_URL = "https://adaptable-endurance-production-4f7e.up.railway.app"
 
 
 def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message):
@@ -127,7 +38,7 @@ def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, 
         print(f"Sent reply to {name} ({phone}) — SID: {sid}")
         try:
             requests.post(
-                "https://adaptable-endurance-production-4f7e.up.railway.app/save-context",
+                f"{RAILWAY_URL}/save-context",
                 json={
                     "recipient": name,
                     "phone": phone,
@@ -174,7 +85,7 @@ def process_command(claude, twilio, twilio_number, voice_profile, contacts, text
         phone = contacts[recipient]
         try:
             resp = requests.post(
-                "https://adaptable-endurance-production-4f7e.up.railway.app/save-context",
+                f"{RAILWAY_URL}/save-context",
                 json={
                     "recipient": recipient,
                     "phone": phone,
@@ -239,8 +150,7 @@ def main():
 
                 print(f"You said: \"{text}\"")
 
-                text_lower = text.lower()
-                if "avsluta" in text_lower or "sluta" in text_lower:
+                if is_exit_command(text):
                     print("Avslutar.")
                     break
 
