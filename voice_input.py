@@ -5,8 +5,11 @@ from openai import OpenAI
 
 
 SAMPLE_RATE = 16000
-SILENCE_THRESHOLD = 0.02
+SILENCE_THRESHOLD = 0.04
 SILENCE_DURATION = 2.0
+MIN_AUDIO_ENERGY = 0.01
+
+VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
 
 
 def record_audio():
@@ -32,8 +35,39 @@ def record_audio():
 
     audio = np.concatenate(frames)
     duration = len(audio) / SAMPLE_RATE
-    print(f"Recording stopped. Duration: {duration:.1f}s")
+    energy = np.abs(audio).mean()
+    print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {energy:.4f}")
+
+    if energy < MIN_AUDIO_ENERGY:
+        print("Audio too quiet, skipping transcription.")
+        return None
+
     return audio
+
+
+def is_valid_transcription(text):
+    """Check if transcription looks like a real command vs Whisper gibberish."""
+    cleaned = text.strip().lower().rstrip(".!?,")
+    if len(cleaned) < 3:
+        return False
+    # Check for known valid keywords
+    words = cleaned.split()
+    for word in words:
+        if word in VALID_KEYWORDS:
+            return True
+    # Reject common Whisper hallucinations on silence
+    gibberish_markers = [
+        "amara.org", "undertexter", "undertextning", "prenumerera",
+        "gilla", "subscribe", "thank you for watching",
+        "tack för att ni tittade", "musik", "♪",
+    ]
+    for marker in gibberish_markers:
+        if marker in cleaned:
+            return False
+    # Accept if it has enough real Swedish words (at least 2 words)
+    if len(words) >= 2:
+        return True
+    return False
 
 
 def transcribe(audio):
@@ -54,4 +88,10 @@ def transcribe(audio):
         file=buf,
         language="sv",
     )
-    return result.text
+    text = result.text.strip()
+
+    if not is_valid_transcription(text):
+        print(f"Rejected transcription as noise: \"{text}\"")
+        return None
+
+    return text

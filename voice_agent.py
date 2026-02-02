@@ -162,7 +162,15 @@ def main():
             while True:
                 print("\nLyssnar...")
                 audio = record_audio()
+                if audio is None:
+                    print("Ingen röst upptäckt, lyssnar igen...")
+                    continue
+
                 text = transcribe(audio)
+                if text is None:
+                    speak("Förstod inte, säg igen")
+                    continue
+
                 print(f"You said: \"{text}\"")
 
                 if text.strip().lower().rstrip(".!?") in EXIT_WORDS:
@@ -173,6 +181,9 @@ def main():
                 reply_parsed = parse_reply_command(text)
                 if reply_parsed:
                     name, message = reply_parsed
+                    if not message.strip():
+                        speak("Förstod inte, säg igen")
+                        continue
                     process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
                 else:
                     process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
@@ -181,12 +192,23 @@ def main():
             print("\nAvslutar.")
     else:
         audio = record_audio()
+        if audio is None:
+            print("Ingen röst upptäckt.")
+            return
+
         text = transcribe(audio)
+        if text is None:
+            print("Kunde inte tolka inspelningen.")
+            return
+
         print(f"You said: \"{text}\"")
 
         reply_parsed = parse_reply_command(text)
         if reply_parsed:
             name, message = reply_parsed
+            if not message.strip():
+                print("Tomt meddelande, avbryter.")
+                return
             process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
         else:
             process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
