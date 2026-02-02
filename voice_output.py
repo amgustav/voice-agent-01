@@ -12,7 +12,7 @@ VOICES = {
     "sam": "yoZ06aMxZJJ28mfd3POQ",
 }
 
-DEFAULT_VOICE = "adam"
+DEFAULT_VOICE = "rachel"
 
 
 def speak(text, voice=None):
