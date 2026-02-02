@@ -102,16 +102,18 @@ def speak_endpoint():
     client = ElevenLabs(api_key=api_key)
     cleaned = expand_swedish_abbreviations(text.rstrip())
     if cleaned and cleaned[-1] not in '.!?':
-        cleaned += '.'
+        cleaned += '...'
+    elif cleaned and cleaned[-1] == '.':
+        cleaned = cleaned.rstrip('.') + '...'
 
     audio = client.text_to_speech.convert(
         voice_id="ygiXC2Oa1BiHksD3WkJZ",
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.7,
-            "similarity_boost": 0.5,
-            "style": 0.15,
+            "stability": 0.65,
+            "similarity_boost": 0.6,
+            "style": 0.2,
             "use_speaker_boost": True,
         },
     )
