@@ -32,15 +32,18 @@ def save_replies(replies):
         json.dump(replies, f, indent=2)
 
 
-def store_reply(name, body, classification, event_info):
+def store_reply(recipient, message, interpretation, context):
     with replies_lock:
         replies = load_replies()
         replies.append({
             "id": len(replies),
-            "name": name,
-            "body": body,
-            "classification": classification,
-            "event_info": event_info,
+            "recipient": recipient,
+            "message": message,
+            "interpretation": interpretation,
+            "context": {
+                "event": context.get("event", "") if context else "",
+                "time": context.get("time", "") if context else "",
+            },
             "spoken": False,
             "timestamp": time.time(),
         })
@@ -156,7 +159,7 @@ def webhook():
     else:
         notification = f"{display_name} replied (OTHER): {body}"
 
-    store_reply(display_name, body, classification, event_info)
+    store_reply(display_name, body, classification, context)
 
     my_number = os.getenv("MY_PHONE_NUMBER")
     if my_number:

@@ -12,22 +12,26 @@ POLL_INTERVAL = 5
 
 
 def build_speech_text(reply):
-    name = reply.get("name", "Okänd")
-    classification = reply.get("classification", "OTHER")
-    event_info = reply.get("event_info", "")
+    name = reply.get("recipient", "Okänd")
+    interpretation = reply.get("interpretation", "OTHER")
+    context = reply.get("context", {})
+    event = context.get("event", "")
+    time_str = context.get("time", "")
 
-    if classification == "YES":
+    if interpretation == "YES":
         label = "ja"
-    elif classification == "NO":
+    elif interpretation == "NO":
         label = "nej"
-    elif classification == "RESCHEDULE":
+    elif interpretation == "RESCHEDULE":
         label = "vill byta tid"
     else:
-        label = reply.get("body", "")
+        label = reply.get("message", "")
 
     text = f"{name} svarade {label}"
-    if event_info:
-        text += f" på{event_info}"
+    if event:
+        text += f" på {event}"
+        if time_str:
+            text += f" {time_str}"
     return text
 
 
