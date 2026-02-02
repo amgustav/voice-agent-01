@@ -265,6 +265,7 @@
         let recordingTimeout = null;
         let noSpeechTimeout = null;
         let isSpeaking = false;
+        let speakingReply = false;
         let spokenReplyIds = new Set();
         let persistentAudio = null;
         let audioUnlocked = false;
@@ -656,18 +657,26 @@
             try {
                 const resp = await fetch('/replies');
                 const replies = await resp.json();
+                renderReplies(replies);
+
+                if (speakingReply || isSpeaking) return;
 
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
                         spokenReplyIds.add(reply.id);
+                        speakingReply = true;
                         const text = buildReplyText(reply);
                         await speakText(text);
+                        fetch('/mark-spoken', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: reply.id }),
+                        }).catch(() => {});
                     }
                 }
-
-                renderReplies(replies);
+                speakingReply = false;
             } catch (e) {
-                // silent
+                speakingReply = false;
             }
         }
 
