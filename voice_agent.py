@@ -1,5 +1,7 @@
 import os
 import anthropic
+import requests
+from datetime import datetime
 from dotenv import load_dotenv
 from twilio.rest import Client
 
@@ -49,6 +51,25 @@ def main():
             sent.append(recipient)
         except Exception as e:
             print(f"Failed to send to {recipient} ({phone}): {e}")
+
+    for recipient in sent:
+        phone = contacts[recipient]
+        try:
+            resp = requests.post(
+                "https://adaptable-endurance-production-4f7e.up.railway.app/save-context",
+                json={
+                    "recipient": recipient,
+                    "phone": phone,
+                    "message": message,
+                    "event": intent.get("event"),
+                    "time": intent.get("time"),
+                    "timestamp": datetime.now().isoformat(),
+                },
+            )
+            resp.raise_for_status()
+            print(f"Context synced to server for {recipient}")
+        except Exception as e:
+            print(f"Context sync failed for {recipient}: {e}")
 
     if sent:
         names = ", ".join(sent)
