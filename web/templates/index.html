@@ -385,8 +385,12 @@
                     });
                     // Play and wait for ended event + 500ms buffer
                     let playbackFailed = false;
+                    console.log('Audio playing...');
                     await new Promise(resolve => {
-                        persistentAudio.onended = () => setTimeout(resolve, 500);
+                        persistentAudio.onended = () => {
+                            console.log('Audio finished');
+                            setTimeout(resolve, 500);
+                        };
                         persistentAudio.onerror = (e) => {
                             console.error('Audio playback error:', e);
                             playbackFailed = true;
@@ -614,6 +618,7 @@
                 if (data.error) {
                     setResult(data.error, 'error');
                     setStatus('Failed', 'error');
+                    document.getElementById('retryBtn').classList.remove('hidden');
                     return;
                 }
 
@@ -631,9 +636,11 @@
 
                 await speakText('Skickat');
                 setStatus('Done', 'success');
+                document.getElementById('retryBtn').classList.add('hidden');
             } catch (e) {
                 setResult('Request failed: ' + e.message, 'error');
                 setStatus('Error', 'error');
+                document.getElementById('retryBtn').classList.remove('hidden');
             }
         }
 
@@ -694,14 +701,20 @@
                 const replies = await resp.json();
                 renderReplies(replies);
 
-                if (speakingReply || isSpeaking) return;
+                if (speakingReply || isSpeaking) {
+                    console.log('Skipping speech: speakingReply=' + speakingReply + ' isSpeaking=' + isSpeaking);
+                    return;
+                }
 
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
+                        console.log('New reply detected:', reply.id, reply.recipient);
                         spokenReplyIds.add(reply.id);
                         speakingReply = true;
                         const text = buildReplyText(reply);
+                        console.log('Calling /speak with:', text);
                         await speakText(text);
+                        console.log('Audio finished for reply:', reply.id);
                         fetch('/mark-spoken', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -711,6 +724,7 @@
                 }
                 speakingReply = false;
             } catch (e) {
+                console.error('loadReplies error:', e);
                 speakingReply = false;
             }
         }
