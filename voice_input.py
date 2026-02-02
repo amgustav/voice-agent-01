@@ -1,7 +1,10 @@
 import io
+import os
 import time
+import wave
 import threading
 import numpy as np
+import requests
 import sounddevice as sd
 from openai import OpenAI
 
@@ -13,10 +16,13 @@ MIN_RECORD_DURATION = 3.0
 MAX_RECORD_DURATION = 15.0
 SILENCE_DURATION = 1.5
 RECORD_TIMEOUT = 20.0
+TRANSCRIBE_TIMEOUT = 5.0
 
 VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
 
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
+
+DEEPGRAM_KEYTERMS = ["Gustav", "fråga", "svara", "avsluta", "luncha", "fredag", "måndag", "imorgon"]
 
 
 def cleanup_audio():
@@ -135,24 +141,21 @@ def is_valid_transcription(text):
     return False
 
 
-def transcribe(audio, contacts=None):
-    import wave
-
+def _make_wav_bytes(audio):
+    """Convert numpy audio array to WAV bytes."""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
         wf.writeframes((audio * 32767).astype(np.int16).tobytes())
-    buf.seek(0)
+    return buf.getvalue()
+
+
+def _transcribe_whisper(wav_bytes, prompt):
+    """Transcribe using OpenAI Whisper."""
+    buf = io.BytesIO(wav_bytes)
     buf.name = "audio.wav"
-
-    prompt_parts = [BASE_PROMPT_WORDS]
-    if contacts:
-        contact_names = ", ".join(name.capitalize() for name in contacts)
-        prompt_parts.append(contact_names)
-    prompt = ", ".join(prompt_parts)
-
     client = OpenAI()
     result = client.audio.transcriptions.create(
         model="whisper-1",
@@ -160,10 +163,121 @@ def transcribe(audio, contacts=None):
         language="sv",
         prompt=prompt,
     )
-    text = result.text.strip()
+    return result.text.strip()
 
-    if not is_valid_transcription(text):
-        print(f"Rejected transcription as noise: \"{text}\"")
+
+def _transcribe_deepgram(wav_bytes):
+    """Transcribe using Deepgram Nova-3."""
+    api_key = os.environ.get("DEEPGRAM_API_KEY")
+    if not api_key:
         return None
+    resp = requests.post(
+        "https://api.deepgram.com/v1/listen",
+        params={
+            "model": "nova-3",
+            "language": "sv",
+            "keyterm": DEEPGRAM_KEYTERMS,
+        },
+        headers={
+            "Authorization": f"Token {api_key}",
+            "Content-Type": "audio/wav",
+        },
+        data=wav_bytes,
+        timeout=TRANSCRIBE_TIMEOUT,
+    )
+    resp.raise_for_status()
+    transcript = resp.json()["results"]["channels"][0]["alternatives"][0]["transcript"]
+    return transcript.strip()
 
-    return text
+
+def _score_transcription(text, contacts):
+    """Score transcription by counting known contact names and command words."""
+    words = text.strip().lower().rstrip(".!?,").split()
+    score = 0
+    contact_names = {name.lower() for name in (contacts or {})}
+    for word in words:
+        clean = word.rstrip(".!?,")
+        if clean in VALID_KEYWORDS:
+            score += 1
+        if clean in contact_names:
+            score += 1
+    return score
+
+
+def _pick_best(whisper_text, deepgram_text, contacts):
+    """Pick the best transcription from both services."""
+    whisper_valid = whisper_text and is_valid_transcription(whisper_text)
+    deepgram_valid = deepgram_text and is_valid_transcription(deepgram_text)
+
+    if whisper_valid and deepgram_valid:
+        ws = _score_transcription(whisper_text, contacts)
+        ds = _score_transcription(deepgram_text, contacts)
+        if ds > ws:
+            print(f"Chose Deepgram (score {ds} vs {ws})")
+            return deepgram_text
+        elif ws > ds:
+            print(f"Chose Whisper (score {ws} vs {ds})")
+            return whisper_text
+        else:
+            if len(deepgram_text) >= len(whisper_text):
+                print(f"Chose Deepgram (tied score {ws}, longer)")
+                return deepgram_text
+            print(f"Chose Whisper (tied score {ws})")
+            return whisper_text
+
+    if whisper_valid:
+        print("Chose Whisper (only valid)")
+        return whisper_text
+    if deepgram_valid:
+        print("Chose Deepgram (only valid)")
+        return deepgram_text
+
+    # Neither valid — return the longer one, or None if both are gibberish
+    if whisper_text and deepgram_text:
+        pick = deepgram_text if len(deepgram_text) > len(whisper_text) else whisper_text
+        print(f"Neither valid, returning longer: \"{pick}\"")
+        return pick
+    result = whisper_text or deepgram_text
+    if result:
+        print(f"Rejected transcription as noise: \"{result}\"")
+    return None
+
+
+def transcribe(audio, contacts=None):
+    """Transcribe audio using both Whisper and Deepgram in parallel."""
+    wav_bytes = _make_wav_bytes(audio)
+
+    prompt_parts = [BASE_PROMPT_WORDS]
+    if contacts:
+        contact_names = ", ".join(name.capitalize() for name in contacts)
+        prompt_parts.append(contact_names)
+    prompt = ", ".join(prompt_parts)
+
+    whisper_result = [None]
+    deepgram_result = [None]
+
+    def run_whisper():
+        try:
+            whisper_result[0] = _transcribe_whisper(wav_bytes, prompt)
+        except Exception as e:
+            print(f"Whisper error: {e}")
+
+    def run_deepgram():
+        try:
+            deepgram_result[0] = _transcribe_deepgram(wav_bytes)
+        except Exception as e:
+            print(f"Deepgram error: {e}")
+
+    t1 = threading.Thread(target=run_whisper, daemon=True)
+    t2 = threading.Thread(target=run_deepgram, daemon=True)
+    t1.start()
+    t2.start()
+    t1.join(timeout=TRANSCRIBE_TIMEOUT)
+    t2.join(timeout=TRANSCRIBE_TIMEOUT)
+
+    w = whisper_result[0]
+    d = deepgram_result[0]
+    print(f"Whisper: \"{w}\"")
+    print(f"Deepgram: \"{d}\"")
+
+    return _pick_best(w, d, contacts)
