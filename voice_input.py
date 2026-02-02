@@ -190,40 +190,49 @@ def _transcribe_deepgram(wav_bytes):
     return transcript.strip()
 
 
-def _score_transcription(text, contacts):
-    """Score transcription by counting known contact names and command words."""
+def _has_contact(text, contacts):
+    """Check if text contains a known contact name."""
     words = text.strip().lower().rstrip(".!?,").split()
-    score = 0
     contact_names = {name.lower() for name in (contacts or {})}
-    for word in words:
-        clean = word.rstrip(".!?,")
-        if clean in VALID_KEYWORDS:
-            score += 1
-        if clean in contact_names:
-            score += 1
-    return score
+    return any(word.rstrip(".!?,") in contact_names for word in words)
+
+
+def _count_keywords(text):
+    """Count valid command keywords in text."""
+    words = text.strip().lower().rstrip(".!?,").split()
+    return sum(1 for word in words if word.rstrip(".!?,") in VALID_KEYWORDS)
 
 
 def _pick_best(whisper_text, deepgram_text, contacts):
-    """Pick the best transcription from both services."""
+    """Pick the best transcription using priority: contact names > keywords > Whisper default."""
     whisper_valid = whisper_text and is_valid_transcription(whisper_text)
     deepgram_valid = deepgram_text and is_valid_transcription(deepgram_text)
 
     if whisper_valid and deepgram_valid:
-        ws = _score_transcription(whisper_text, contacts)
-        ds = _score_transcription(deepgram_text, contacts)
-        if ds > ws:
-            print(f"Chose Deepgram (score {ds} vs {ws})")
+        w_contact = _has_contact(whisper_text, contacts)
+        d_contact = _has_contact(deepgram_text, contacts)
+
+        # Priority 1: prefer the one with a known contact name
+        if w_contact and not d_contact:
+            print(f"Chose Whisper (has contact name)")
+            return whisper_text
+        if d_contact and not w_contact:
+            print(f"Chose Deepgram (has contact name)")
             return deepgram_text
-        elif ws > ds:
-            print(f"Chose Whisper (score {ws} vs {ds})")
+
+        # Priority 2: more valid command words
+        w_kw = _count_keywords(whisper_text)
+        d_kw = _count_keywords(deepgram_text)
+        if w_kw > d_kw:
+            print(f"Chose Whisper (keywords {w_kw} vs {d_kw})")
             return whisper_text
-        else:
-            if len(deepgram_text) >= len(whisper_text):
-                print(f"Chose Deepgram (tied score {ws}, longer)")
-                return deepgram_text
-            print(f"Chose Whisper (tied score {ws})")
-            return whisper_text
+        if d_kw > w_kw:
+            print(f"Chose Deepgram (keywords {d_kw} vs {w_kw})")
+            return deepgram_text
+
+        # Priority 3: default to Whisper
+        print(f"Chose Whisper (default tiebreak)")
+        return whisper_text
 
     if whisper_valid:
         print("Chose Whisper (only valid)")
