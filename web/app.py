@@ -50,9 +50,14 @@ def speak_endpoint():
 
     from elevenlabs.client import ElevenLabs
     client = ElevenLabs(api_key=api_key)
+    # Ensure text ends with punctuation for natural TTS sentence ending
+    cleaned = text.rstrip()
+    if cleaned and cleaned[-1] not in '.!?…':
+        cleaned += '.'
+
     audio = client.text_to_speech.convert(
         voice_id="ygiXC2Oa1BiHksD3WkJZ",
-        text=text.rstrip() + "...",
+        text=cleaned,
         model_id="eleven_multilingual_v2",
     )
     audio_bytes = b"".join(audio)
