@@ -3,21 +3,225 @@ import os
 
 import anthropic
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, Response
+from flask import Flask, Response, jsonify, render_template, request
 from twilio.rest import Client
 
-from core.contacts import load_json, lookup_contact
-from core.messaging import get_recent_context, save_context
+from core.contacts import fuzzy_match_contact, load_json, lookup_contact, resolve_recipients
+from core.intent import parse_intent, parse_reply_command
+from core.messaging import (
+    generate_message,
+    generate_reply,
+    get_recent_context,
+    save_context,
+    send_sms,
+)
 from core.replies import (
     get_unspoken_replies,
     interpret_reply,
+    load_replies,
     mark_reply_spoken,
     store_reply,
 )
+from core.transcription import transcribe_wav_bytes
 
 load_dotenv()
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder="web/templates")
+
+
+def _get_claude():
+    return anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+
+
+def _get_twilio():
+    return Client(
+        os.getenv("TWILIO_ACCOUNT_SID"),
+        os.getenv("TWILIO_AUTH_TOKEN"),
+    )
+
+
+def _get_twilio_number():
+    return os.getenv("TWILIO_PHONE_NUMBER")
+
+
+# --- Web interface routes ---
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/speak", methods=["POST"])
+def speak_endpoint():
+    data = request.get_json()
+    text = data.get("text", "").strip() if data else ""
+    if not text:
+        return jsonify({"error": "no text"}), 400
+
+    api_key = os.getenv("ELEVENLABS_API_KEY")
+    if not api_key:
+        return jsonify({"error": "ELEVENLABS_API_KEY not set"}), 500
+
+    from elevenlabs.client import ElevenLabs
+    client = ElevenLabs(api_key=api_key)
+    cleaned = text.rstrip()
+    if cleaned and cleaned[-1] not in '.!?':
+        cleaned += '.'
+
+    audio = client.text_to_speech.convert(
+        voice_id="ygiXC2Oa1BiHksD3WkJZ",
+        text=cleaned,
+        model_id="eleven_multilingual_v2",
+        voice_settings={
+            "stability": 0.85,
+            "similarity_boost": 0.4,
+            "style": 0.0,
+            "use_speaker_boost": True,
+        },
+    )
+    audio_bytes = b"".join(audio)
+    return Response(audio_bytes, content_type="audio/mpeg")
+
+
+@app.route("/transcribe", methods=["POST"])
+def transcribe_audio():
+    if "audio" not in request.files:
+        return jsonify({"error": "no audio file"}), 400
+
+    audio_file = request.files["audio"]
+    wav_bytes = audio_file.read()
+    contacts = load_json("contacts.json")
+    text = transcribe_wav_bytes(wav_bytes, contacts)
+
+    if not text:
+        return jsonify({"error": "could not transcribe", "text": None}), 200
+
+    return jsonify({"text": text})
+
+
+@app.route("/command", methods=["POST"])
+def process_command():
+    data = request.get_json()
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({"error": "empty command"}), 400
+
+    contacts = load_json("contacts.json")
+    voice_profile = load_json("voice_profile.json")
+    claude = _get_claude()
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+
+    reply_parsed = parse_reply_command(text)
+    if reply_parsed:
+        name, message_intent = reply_parsed
+        matched = fuzzy_match_contact(name, contacts)
+        if not matched:
+            return jsonify({"error": f"unknown contact: {name}"}), 400
+
+        phone = contacts[matched]
+        reply_text = generate_reply(claude, voice_profile, message_intent)
+        confirmation = f"Jag svarar {matched}: {reply_text}"
+        try:
+            send_sms(twilio, twilio_number, phone, reply_text)
+            save_context(matched, reply_text, message_type="reply")
+            return jsonify({
+                "status": "sent",
+                "type": "reply",
+                "recipient": matched,
+                "message": reply_text,
+                "confirmation": confirmation,
+            })
+        except Exception as e:
+            return jsonify({"error": f"failed to send: {e}"}), 500
+
+    try:
+        intent = parse_intent(claude, text)
+    except Exception as e:
+        return jsonify({"error": f"failed to parse intent: {e}"}), 500
+
+    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
+    if unresolved:
+        return jsonify({"error": f"unknown contacts: {', '.join(unresolved)}"}), 400
+
+    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
+    message = generate_message(claude, voice_profile, intent)
+
+    sent = []
+    errors = []
+    for recipient in intent["recipients"]:
+        phone = contacts[recipient]
+        try:
+            send_sms(twilio, twilio_number, phone, message)
+            save_context(recipient, message, message_type="invite",
+                         event=intent.get("event"), time=intent.get("time"))
+            sent.append(recipient)
+        except Exception as e:
+            errors.append(f"{recipient}: {e}")
+
+    names = ", ".join(sent)
+    if intent.get("event"):
+        confirmation = f"Jag frågar {names} om {intent['event']}"
+        if intent.get("time"):
+            confirmation += f" på {intent['time']}"
+        confirmation += "."
+    else:
+        confirmation = f"Jag skickar till {names}."
+
+    return jsonify({
+        "status": "sent" if sent else "failed",
+        "type": "command",
+        "message": message,
+        "event": intent.get("event"),
+        "time": intent.get("time"),
+        "sent_to": sent,
+        "errors": errors,
+        "confirmation": confirmation,
+    })
+
+
+@app.route("/replies", methods=["GET"])
+def get_replies():
+    replies = load_replies()
+    return jsonify(replies)
+
+
+@app.route("/reply", methods=["POST"])
+def send_reply():
+    data = request.get_json()
+    name = data.get("name", "").strip()
+    message_intent = data.get("message", "").strip()
+
+    if not name or not message_intent:
+        return jsonify({"error": "name and message required"}), 400
+
+    contacts = load_json("contacts.json")
+    voice_profile = load_json("voice_profile.json")
+    claude = _get_claude()
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+
+    matched = fuzzy_match_contact(name, contacts)
+    if not matched:
+        return jsonify({"error": f"unknown contact: {name}"}), 400
+
+    phone = contacts[matched]
+    reply_text = generate_reply(claude, voice_profile, message_intent)
+
+    try:
+        send_sms(twilio, twilio_number, phone, reply_text)
+        save_context(matched, reply_text, message_type="reply")
+        return jsonify({
+            "status": "sent",
+            "recipient": matched,
+            "message": reply_text,
+        })
+    except Exception as e:
+        return jsonify({"error": f"failed to send: {e}"}), 500
+
+
+# --- Twilio webhook routes ---
 
 
 @app.route("/save-context", methods=["POST"])
@@ -55,7 +259,7 @@ def webhook():
     else:
         print(f"[webhook] No context found for {display_name}")
 
-    claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+    claude = _get_claude()
     classification, detail = interpret_reply(claude, body, context=context)
 
     print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
@@ -91,13 +295,10 @@ def webhook():
 
     my_number = os.getenv("MY_PHONE_NUMBER")
     if my_number:
-        twilio_client = Client(
-            os.getenv("TWILIO_ACCOUNT_SID"),
-            os.getenv("TWILIO_AUTH_TOKEN"),
-        )
+        twilio_client = _get_twilio()
         twilio_client.messages.create(
             body=notification,
-            from_=os.getenv("TWILIO_PHONE_NUMBER"),
+            from_=_get_twilio_number(),
             to=my_number,
         )
         print(f"Notification sent: {notification}")
