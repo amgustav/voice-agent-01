@@ -69,7 +69,18 @@ def webhook():
         notification = f"{display_name} vill byta till {new_time}"
     elif classification == "QUESTION":
         question = detail if detail else body
-        notification = f"{display_name} frågar {question}"
+        short_questions = {
+            "vart": "vill veta var ni ska ses",
+            "var": "vill veta var ni ska ses",
+            "när": "vill veta när",
+            "vilken tid": "frågar vilken tid det blir",
+        }
+        cleaned = question.lower().strip("?.! ")
+        extended = short_questions.get(cleaned)
+        if extended:
+            notification = f"{display_name} {extended}"
+        else:
+            notification = f"{display_name} frågar {question}"
     elif classification == "COUNTER":
         proposal = detail if detail else body
         notification = f"{display_name} föreslår {proposal} istället"
