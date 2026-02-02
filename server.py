@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 from flask import Flask, request, Response
 from twilio.rest import Client
 
+from context import get_recent_context
+
 load_dotenv()
 
 MODEL = "claude-sonnet-4-5-20250929"
@@ -25,7 +27,16 @@ def lookup_contact(phone_number, contacts):
     return None
 
 
-def interpret_reply(client, message_body):
+def interpret_reply(client, message_body, context=None):
+    context_info = ""
+    if context:
+        context_info = (
+            f"\nContext: The original message sent to this person was: \"{context['last_message']}\"\n"
+            f"It was about: {context.get('event', 'unknown')} at {context.get('time', 'unknown time')}.\n"
+            f"Message type: {context.get('message_type', 'unknown')}.\n"
+            "Use this context to understand what the reply is referring to.\n"
+        )
+
     response = client.messages.create(
         model=MODEL,
         max_tokens=128,
@@ -35,6 +46,7 @@ def interpret_reply(client, message_body):
             "YES = confirmed/accepted. NO = declined. "
             "RESCHEDULE = suggested a different time or day. "
             "OTHER = unclear or unrelated.\n"
+            + context_info +
             "Respond with ONLY a single valid JSON object. "
             "No explanation, no markdown, no code blocks.\n"
             'Schema: {"classification": "YES"|"NO"|"RESCHEDULE"|"OTHER"}'
@@ -63,17 +75,23 @@ def webhook():
     name = lookup_contact(sender, contacts)
     display_name = name if name else sender
 
+    context = get_recent_context(name) if name else None
+
     claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-    classification = interpret_reply(claude, body)
+    classification = interpret_reply(claude, body, context=context)
 
     print(f'[{display_name}] replied: "{body}" -> Interpreted as: {classification}')
 
+    event_info = ""
+    if context:
+        event_info = f" about {context.get('event', 'your message')}"
+
     if classification == "YES":
-        notification = f"{display_name} replied YES to your message"
+        notification = f"{display_name} replied YES{event_info}"
     elif classification == "NO":
-        notification = f"{display_name} replied NO to your message"
+        notification = f"{display_name} replied NO{event_info}"
     elif classification == "RESCHEDULE":
-        notification = f"{display_name} wants to RESCHEDULE: {body}"
+        notification = f"{display_name} wants to RESCHEDULE{event_info}: {body}"
     else:
         notification = f"{display_name} replied (OTHER): {body}"
 

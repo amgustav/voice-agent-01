@@ -6,6 +6,8 @@ import anthropic
 from dotenv import load_dotenv
 from twilio.rest import Client
 
+from context import save_context
+
 load_dotenv()
 
 MODEL = "claude-sonnet-4-5-20250929"
@@ -127,6 +129,13 @@ def main():
         phone = contacts[recipient]
         try:
             sid = send_sms(twilio, twilio_number, phone, message)
+            save_context(
+                recipient,
+                message,
+                message_type="invite",
+                event=intent["event"],
+                time=intent.get("time"),
+            )
             print(f"Sent to {recipient} ({phone}) — SID: {sid}")
         except Exception as e:
             print(f"Failed to send to {recipient} ({phone}): {e}")
