@@ -710,13 +710,22 @@
         }
 
         initReplies();
-        setInterval(loadReplies, 5000);
 
-        // Poll immediately when page becomes visible again (background tabs throttle setInterval)
+        // Use Web Worker for reliable background polling (mobile browsers throttle setInterval in background tabs)
+        try {
+            const pollBlob = new Blob([
+                'setInterval(function() { postMessage("poll"); }, 5000);'
+            ], { type: 'application/javascript' });
+            const pollWorker = new Worker(URL.createObjectURL(pollBlob));
+            pollWorker.onmessage = function() { loadReplies(); };
+        } catch (e) {
+            // Fallback to regular setInterval if Web Workers unavailable
+            setInterval(loadReplies, 5000);
+        }
+
+        // Also poll immediately on any visibility change (catch-up when switching apps)
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) {
-                loadReplies();
-            }
+            loadReplies();
         });
 
         // Register service worker
