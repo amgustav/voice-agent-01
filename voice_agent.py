@@ -19,12 +19,49 @@ EXIT_WORDS = {"avsluta", "sluta", "quit"}
 COMMAND_WORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "skicka", "meddela"}
 
 
+def fuzzy_match_contact(word, contacts):
+    """Match a misheard name to a known contact using prefix similarity.
+
+    Returns the matched contact name or None.
+    """
+    word = word.lower()
+    contact_names = {name.lower(): name for name in contacts}
+    if word in contact_names:
+        return contact_names[word]
+    for name, original in contact_names.items():
+        prefix = word[:3] if len(word) >= 3 else word
+        if len(prefix) >= 3 and (name.startswith(prefix) or word.startswith(name[:3])):
+            return original
+    return None
+
+
+def resolve_recipients(recipients, contacts):
+    """Resolve a list of recipient names using fuzzy matching.
+
+    Returns (resolved_dict, unresolved_list) where resolved_dict maps
+    original names to their matched contact names.
+    """
+    resolved = {}
+    unresolved = []
+    for name in recipients:
+        if name in contacts:
+            resolved[name] = name
+        else:
+            match = fuzzy_match_contact(name, contacts)
+            if match:
+                resolved[name] = match
+            else:
+                unresolved.append(name)
+    return resolved, unresolved
+
+
 def is_actionable(text, contacts):
     """Check if transcription contains a known contact name or command word."""
     words = text.strip().lower().rstrip(".!?,").split()
-    contact_names = {name.lower() for name in contacts}
     for word in words:
-        if word in COMMAND_WORDS or word in contact_names:
+        if word in COMMAND_WORDS:
+            return True
+        if fuzzy_match_contact(word, contacts):
             return True
     return False
 
@@ -71,11 +108,13 @@ def generate_reply(client, voice_profile, message_intent):
 
 def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message):
     """Handle 'svara [name] [message]' command."""
-    if name not in contacts:
+    matched = fuzzy_match_contact(name, contacts)
+    if not matched:
         print(f"Error: unknown contact: {name}")
         speak(f"Känner inte till {name}")
         return
 
+    name = matched
     phone = contacts[name]
     reply_text = generate_reply(claude, voice_profile, message)
     print(f"Reply to {name}: \"{reply_text}\"")
@@ -107,10 +146,13 @@ def process_command(claude, twilio, twilio_number, voice_profile, contacts, text
     intent = parse_intent(claude, text)
     print(f"Intent: event={intent['event']}, time={intent.get('time')}, recipients={intent['recipients']}")
 
-    missing = [r for r in intent["recipients"] if r not in contacts]
-    if missing:
-        print(f"Error: unknown contacts: {', '.join(missing)}")
+    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
+    if unresolved:
+        print(f"Error: unknown contacts: {', '.join(unresolved)}")
         return
+
+    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
+    print(f"Resolved recipients: {intent['recipients']}")
 
     message = generate_message(claude, voice_profile, intent)
     print(f"Message: \"{message}\"")

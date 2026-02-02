@@ -87,6 +87,7 @@ def transcribe(audio):
         model="whisper-1",
         file=buf,
         language="sv",
+        prompt="fråga, svara, avsluta, Gustav, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon",
     )
     text = result.text.strip()
 
