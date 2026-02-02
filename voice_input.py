@@ -20,6 +20,19 @@ TRANSCRIBE_TIMEOUT = 5.0
 
 VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
 
+_low_energy_count = 0
+
+
+def _reset_audio(aggressive=False):
+    """Full audio subsystem reset to prevent mic degradation."""
+    sd.stop()
+    sd.default.reset()
+    if aggressive:
+        print("Mikrofon problem - startar om...")
+        time.sleep(2.0)
+    else:
+        time.sleep(0.5)
+
 BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
 
 DEEPGRAM_KEYTERMS = ["Gustav", "fråga", "svara", "avsluta", "luncha", "fredag", "måndag", "imorgon"]
@@ -36,6 +49,15 @@ def cleanup_audio():
 
 def _record_audio_inner(stop_event):
     """Record audio with energy-based silence detection."""
+    global _low_energy_count
+
+    # Re-query default input device to force fresh connection
+    try:
+        device_info = sd.query_devices(kind='input')
+        print(f"Input device: {device_info['name']}")
+    except Exception as e:
+        print(f"Device query failed: {e}")
+
     frame_size = int(SAMPLE_RATE * FRAME_MS / 1000)
     max_frames = int(MAX_RECORD_DURATION * 1000 / FRAME_MS)
     min_frames = int(MIN_RECORD_DURATION * 1000 / FRAME_MS)
@@ -69,12 +91,19 @@ def _record_audio_inner(stop_event):
         stream.close()
 
     if not frames:
+        _low_energy_count += 1
         return None
 
     audio = np.concatenate(frames)
     duration = len(audio) / SAMPLE_RATE
     avg_energy = np.abs(audio).mean()
     print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {avg_energy:.4f}")
+
+    if avg_energy < 0.003:
+        _low_energy_count += 1
+        print(f"Low energy streak: {_low_energy_count}/3")
+    else:
+        _low_energy_count = 0
 
     if avg_energy < ENERGY_THRESHOLD:
         print("Audio too quiet, skipping transcription.")
@@ -84,7 +113,14 @@ def _record_audio_inner(stop_event):
 
 
 def record_audio():
-    """Record audio with timeout protection."""
+    """Record audio with timeout protection and aggressive mic reset."""
+    global _low_energy_count
+
+    # Aggressive reset if 3 consecutive low-energy recordings
+    if _low_energy_count >= 3:
+        _reset_audio(aggressive=True)
+        _low_energy_count = 0
+
     result = [None]
     error = [None]
     stop_event = threading.Event()
@@ -104,15 +140,17 @@ def record_audio():
         print("Recording timed out.")
         stop_event.set()
         thread.join(timeout=2.0)
-        time.sleep(0.3)
+
+    # Full audio reset after EVERY recording
+    _reset_audio()
+
+    if thread.is_alive():
         return None
 
     if error[0]:
         print(f"Recording error: {error[0]}")
-        time.sleep(0.3)
         return None
 
-    time.sleep(0.3)
     return result[0]
 
 
