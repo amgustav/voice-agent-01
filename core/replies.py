@@ -83,14 +83,22 @@ def interpret_reply(client, message_body, context=None):
         max_tokens=256,
         system=(
             "You interpret SMS replies to a group event invitation (lunch, dinner, hangout, etc.).\n"
-            "Classify the reply as exactly one of: YES, NO, RESCHEDULE, QUESTION, COUNTER, OTHER.\n"
-            "YES = confirmed/accepted. NO = declined. "
-            "RESCHEDULE = suggested a different time or day (e.g. 'kan inte fredag, lördag istället?'). "
-            "QUESTION = wants more info (e.g. 'vilken restaurang?', 'vart?', 'vilken tid?'). "
-            "COUNTER = proposing a different activity or format (e.g. 'hellre middag än lunch', 'kan vi köra bowling istället'). "
+            "Classify the reply as exactly one of: YES, NO, RESCHEDULE, QUESTION, COUNTER, OTHER.\n\n"
+            "YES = confirmed/accepted. Any reply containing positive words like: "
+            "perfekt, bra, visst, absolut, ja, japp, toppen, grymt, najs, nice, okej, ok, "
+            "självklart, klart, sure, funkar, sugen, kommer, ses där, låter bra, kör, det går bra, "
+            "det funkar, jag är på, säkert.\n"
+            "IMPORTANT: If someone says YES and ALSO suggests a time (e.g. 'blir perfekt, 10:30?'), "
+            "that is STILL YES — not RESCHEDULE. Put the suggested time in 'detail' as 'klockan X'.\n\n"
+            "RESCHEDULE = ONLY when they explicitly say the original plan DOESN'T WORK and suggest a different time. "
+            "Must contain negative sentiment about the original. "
+            "Examples: 'kan inte fredag, lördag istället?', 'den tiden funkar inte, kan vi ta 18 istället?'\n\n"
+            "NO = declined. QUESTION = wants more info. "
+            "COUNTER = proposing a different activity or format. "
             "OTHER = unclear or unrelated.\n"
             + context_info +
             "CRITICAL: The 'detail' field MUST be written in Swedish. NEVER use English.\n"
+            "For YES with a suggested time: put time in 'detail' as 'klockan X' (e.g. 'klockan 10:30'). Otherwise null.\n"
             "For RESCHEDULE: extract the new proposed time in 'detail' in Swedish.\n"
             "For QUESTION: extract what they are asking about in 'detail' as a short Swedish phrase. "
             "Examples: 'vart', 'när', 'vilken tid', 'vilken restaurang'. "
@@ -120,10 +128,8 @@ def build_speech_text(reply):
     time_str = context.get("time", "")
 
     if interpretation == "YES":
-        msg = reply.get("message", "").strip()
-        msg_clean = re.sub(r'[^\w\s,.\-!?]', '', msg, flags=re.UNICODE).strip() if msg else ""
-        if msg_clean:
-            text = f"{name} säger {msg_clean}"
+        if detail:
+            text = f"{name} sa ja. {detail}"
         else:
             text = f"{name} sa ja"
     elif interpretation == "NO":

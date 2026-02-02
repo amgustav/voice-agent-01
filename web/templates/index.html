@@ -231,6 +231,11 @@
                 <span id="micIcon">&#x1f3a4;</span>
             </button>
             <span class="mic-label" id="micLabel">Tap to speak</span>
+            <button id="retryBtn" class="hidden" onclick="retryRecording()" style="
+                margin-top:0.5rem; padding:0.4rem 1rem; background:#1a1a1a;
+                border:1px solid #333; border-radius:6px; color:#fc8181;
+                cursor:pointer; font-size:0.8rem;
+            ">Fel? Försök igen</button>
         </div>
 
         <div class="input-row">
@@ -254,6 +259,10 @@
             <div id="repliesBody">
                 <div class="empty-state">No replies yet</div>
             </div>
+        </div>
+
+        <div style="color:#444; font-size:0.75rem; text-align:center; margin-top:0.5rem;">
+            Håll denna flik öppen för att höra svar
         </div>
     </div>
 
@@ -419,6 +428,7 @@
         }
 
         async function startRecording() {
+            document.getElementById('retryBtn').classList.add('hidden');
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             } catch (e) {
@@ -551,23 +561,35 @@
                 const data = await resp.json();
 
                 if (data.text) {
-                    setStatus('You said: "' + data.text + '"');
+                    setStatus('Du sa: "' + data.text + '"');
                     document.getElementById('textInput').value = data.text;
+                    document.getElementById('retryBtn').classList.remove('hidden');
                     await sendCommand(data.text);
                 } else {
-                    setStatus('Could not transcribe audio', 'error');
+                    setStatus('Kunde inte transkribera', 'error');
+                    document.getElementById('retryBtn').classList.remove('hidden');
                 }
             } catch (e) {
-                setStatus('Transcription failed: ' + e.message, 'error');
+                setStatus('Transkribering misslyckades: ' + e.message, 'error');
+                document.getElementById('retryBtn').classList.remove('hidden');
             }
 
             micBtn.className = 'mic-btn';
             micLabel.textContent = 'Tap to speak';
         }
 
+        function retryRecording() {
+            document.getElementById('retryBtn').classList.add('hidden');
+            document.getElementById('textInput').value = '';
+            setStatus('Ready');
+            resultPanel.classList.add('hidden');
+            startRecording();
+        }
+
         // --- Text input ---
         async function sendText() {
             unlockAudio();
+            document.getElementById('retryBtn').classList.add('hidden');
             const input = document.getElementById('textInput');
             const text = input.value.trim();
             if (!text) return;
@@ -623,8 +645,7 @@
             const interp = reply.interpretation;
             const detail = reply.detail;
             if (interp === 'YES') {
-                const msg = (reply.message || '').replace(/[^\p{L}\p{N}\s,.\-!?]/gu, '').trim();
-                if (msg) return name + ' säger ' + msg;
+                if (detail) return name + ' sa ja. ' + detail;
                 return name + ' sa ja';
             }
             if (interp === 'NO') return name + ' kan inte';

@@ -41,11 +41,8 @@ def generate_message(client, voice_profile, intent):
 
 
 def generate_reply(client, voice_profile, message_intent):
-    """Format a reply with minimal styling. Passes through the user's message
-    directly with casual formatting instead of reinterpreting via LLM."""
-    text = message_intent.strip().lower()
-    text = text.rstrip('.!?,')
-    return text if text else message_intent.strip()
+    """Pass through the user's message directly. No rewriting, no LLM."""
+    return message_intent.strip()
 
 
 def send_sms(twilio_client, from_number, to_number, body):
