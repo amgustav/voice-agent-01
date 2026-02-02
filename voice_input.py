@@ -7,10 +7,10 @@ from openai import OpenAI
 
 
 SAMPLE_RATE = 16000
-MIN_AUDIO_ENERGY = 0.012
-VAD_AGGRESSIVENESS = 2
+MIN_AUDIO_ENERGY = 0.009
+VAD_AGGRESSIVENESS = 3
 VAD_FRAME_MS = 30
-SILENCE_DURATION = 2.0
+SILENCE_AFTER_SPEECH = 1.5
 MIN_RECORD_DURATION = 4.0
 MAX_RECORD_DURATION = 15.0
 RECORD_TIMEOUT = 20.0
@@ -25,11 +25,11 @@ def _record_audio_inner(stop_event):
     vad = webrtcvad.Vad(VAD_AGGRESSIVENESS)
     frame_size = int(SAMPLE_RATE * VAD_FRAME_MS / 1000)
     max_frames = int(MAX_RECORD_DURATION * 1000 / VAD_FRAME_MS)
-    min_frames = int(MIN_RECORD_DURATION * 1000 / VAD_FRAME_MS)
-    silence_frames = int(SILENCE_DURATION * 1000 / VAD_FRAME_MS)
+    silence_frames = int(SILENCE_AFTER_SPEECH * 1000 / VAD_FRAME_MS)
 
     frames = []
     silent_count = 0
+    speech_detected = False
 
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32") as stream:
         print("🎙 Speak now...")
@@ -42,12 +42,13 @@ def _record_audio_inner(stop_event):
             pcm = (data * 32767).astype(np.int16).tobytes()
             is_speech = vad.is_speech(pcm, SAMPLE_RATE)
 
-            if not is_speech:
-                silent_count += 1
-            else:
+            if is_speech:
+                speech_detected = True
                 silent_count = 0
+            else:
+                silent_count += 1
 
-            if silent_count >= silence_frames and len(frames) >= min_frames:
+            if speech_detected and silent_count >= silence_frames:
                 break
 
     if not frames:
