@@ -1,4 +1,5 @@
 import os
+import argparse
 import anthropic
 import requests
 from datetime import datetime
@@ -11,26 +12,10 @@ from main import load_json, parse_intent, generate_message, send_sms
 
 load_dotenv()
 
+EXIT_WORDS = {"avsluta", "sluta", "quit"}
 
-def main():
-    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
-    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID")
-    twilio_token = os.getenv("TWILIO_AUTH_TOKEN")
-    twilio_number = os.getenv("TWILIO_PHONE_NUMBER")
 
-    if not all([anthropic_key, twilio_sid, twilio_token, twilio_number]):
-        print("Error: missing environment variables. Check your .env file.")
-        return
-
-    voice_profile = load_json("voice_profile.json")
-    contacts = load_json("contacts.json")
-    claude = anthropic.Anthropic(api_key=anthropic_key)
-    twilio = Client(twilio_sid, twilio_token)
-
-    audio = record_audio()
-    text = transcribe(audio)
-    print(f"You said: \"{text}\"")
-
+def process_command(claude, twilio, twilio_number, voice_profile, contacts, text):
     intent = parse_intent(claude, text)
     print(f"Intent: event={intent['event']}, time={intent.get('time')}, recipients={intent['recipients']}")
 
@@ -75,7 +60,50 @@ def main():
         names = ", ".join(sent)
         speak(f"Meddelande skickat till {names}")
 
-    print("Done.")
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--continuous", action="store_true", help="Continuous listening mode")
+    args = parser.parse_args()
+
+    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
+    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    twilio_token = os.getenv("TWILIO_AUTH_TOKEN")
+    twilio_number = os.getenv("TWILIO_PHONE_NUMBER")
+
+    if not all([anthropic_key, twilio_sid, twilio_token, twilio_number]):
+        print("Error: missing environment variables. Check your .env file.")
+        return
+
+    voice_profile = load_json("voice_profile.json")
+    contacts = load_json("contacts.json")
+    claude = anthropic.Anthropic(api_key=anthropic_key)
+    twilio_client = Client(twilio_sid, twilio_token)
+
+    if args.continuous:
+        try:
+            while True:
+                print("\nLyssnar...")
+                audio = record_audio()
+                text = transcribe(audio)
+                print(f"You said: \"{text}\"")
+
+                if text.strip().lower().rstrip(".!?") in EXIT_WORDS:
+                    print("Avslutar.")
+                    break
+
+                print("Bearbetar...")
+                process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+                print("Done.")
+        except KeyboardInterrupt:
+            print("\nAvslutar.")
+    else:
+        audio = record_audio()
+        text = transcribe(audio)
+        print(f"You said: \"{text}\"")
+
+        process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+        print("Done.")
 
 
 if __name__ == "__main__":
