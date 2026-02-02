@@ -6,16 +6,16 @@ import requests
 from dotenv import load_dotenv
 from twilio.rest import Client
 
-from core.contacts import load_json
+from core.contacts import load_json, fuzzy_match_contact
 from core.intent import parse_intent
-from core.messaging import generate_message, send_sms, save_context
+from core.messaging import generate_message, generate_reply, send_sms, save_context
 
 load_dotenv()
 
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python main.py \"dinner saturday 7pm with john dave mike\"")
+        print("Usage: python main.py \"fråga gustav om lunch på fredag\"")
         sys.exit(1)
 
     user_input = sys.argv[1]
@@ -37,50 +37,96 @@ def main():
     claude = anthropic.Anthropic(api_key=anthropic_key)
 
     print(f"Parsing: \"{user_input}\"")
-    intent = parse_intent(claude, user_input)
-    print(f"Intent: event={intent['event']}, time={intent.get('time')}, recipients={intent['recipients']}")
+    intent = parse_intent(user_input, list(contacts.keys()))
+    intent_type = intent.get("intent_type", "UNKNOWN")
+    print(f"Intent: type={intent_type}, event={intent.get('event')}, time={intent.get('time')}, recipient={intent.get('recipient')}")
 
-    missing = [r for r in intent["recipients"] if r not in contacts]
-    if missing:
-        print(f"Error: unknown contacts: {', '.join(missing)}")
-        sys.exit(1)
+    if intent_type == "REPLY":
+        name = intent.get("recipient")
+        message = intent.get("message", "")
+        if not name or not message:
+            print("Error: could not parse reply intent")
+            sys.exit(1)
 
-    message = generate_message(claude, voice_profile, intent)
-    print(f"Message: \"{message}\"")
+        matched = fuzzy_match_contact(name, contacts)
+        if not matched:
+            print(f"Error: unknown contact: {name}")
+            sys.exit(1)
 
-    twilio = Client(twilio_sid, twilio_token)
+        phone = contacts[matched]
+        reply_text = generate_reply(claude, voice_profile, message)
+        print(f"Reply to {matched}: \"{reply_text}\"")
 
-    for recipient in intent["recipients"]:
-        phone = contacts[recipient]
+        twilio = Client(twilio_sid, twilio_token)
+        try:
+            sid = send_sms(twilio, twilio_number, phone, reply_text)
+            save_context(matched, reply_text, message_type="reply")
+            if railway_url:
+                try:
+                    resp = requests.post(
+                        f"{railway_url}/save-context",
+                        json={
+                            "recipient": matched,
+                            "message": reply_text,
+                            "message_type": "reply",
+                        },
+                        timeout=5,
+                    )
+                    print(f"Railway response: {resp.status_code}")
+                except requests.RequestException as e:
+                    print(f"Warning: failed to sync context: {e}")
+            print(f"Sent reply to {matched} ({phone}) — SID: {sid}")
+        except Exception as e:
+            print(f"Failed to send to {matched} ({phone}): {e}")
+
+    elif intent_type == "INVITE":
+        name = intent.get("recipient")
+        if not name:
+            print("Error: no recipient in intent")
+            sys.exit(1)
+
+        matched = fuzzy_match_contact(name, contacts)
+        if not matched:
+            print(f"Error: unknown contact: {name}")
+            sys.exit(1)
+
+        message = generate_message(claude, voice_profile, intent)
+        print(f"Message: \"{message}\"")
+
+        twilio = Client(twilio_sid, twilio_token)
+        phone = contacts[matched]
         try:
             sid = send_sms(twilio, twilio_number, phone, message)
             save_context(
-                recipient,
+                matched,
                 message,
                 message_type="invite",
-                event=intent["event"],
+                event=intent.get("event"),
                 time=intent.get("time"),
             )
             if railway_url:
                 try:
-                    sync_url = f"{railway_url}/save-context"
-                    sync_payload = {
-                        "recipient": recipient,
-                        "message": message,
-                        "message_type": "invite",
-                        "event": intent["event"],
-                        "time": intent.get("time"),
-                    }
-                    print(f"Syncing context to Railway: POST {sync_url}")
-                    resp = requests.post(sync_url, json=sync_payload, timeout=5)
-                    print(f"Railway response: {resp.status_code} {resp.text}")
+                    resp = requests.post(
+                        f"{railway_url}/save-context",
+                        json={
+                            "recipient": matched,
+                            "message": message,
+                            "message_type": "invite",
+                            "event": intent.get("event"),
+                            "time": intent.get("time"),
+                        },
+                        timeout=5,
+                    )
+                    print(f"Railway response: {resp.status_code}")
                 except requests.RequestException as e:
-                    print(f"Warning: failed to sync context to Railway: {e}")
-            else:
-                print("Warning: RAILWAY_URL not set, skipping remote context sync")
-            print(f"Sent to {recipient} ({phone}) — SID: {sid}")
+                    print(f"Warning: failed to sync context: {e}")
+            print(f"Sent to {matched} ({phone}) — SID: {sid}")
         except Exception as e:
-            print(f"Failed to send to {recipient} ({phone}): {e}")
+            print(f"Failed to send to {matched} ({phone}): {e}")
+
+    else:
+        print(f"Unexpected intent type: {intent_type}")
+        sys.exit(1)
 
     print("Done.")
 

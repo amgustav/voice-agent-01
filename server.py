@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from twilio.rest import Client
 
-from core.contacts import fuzzy_match_contact, load_json, lookup_contact, resolve_recipients
-from core.intent import parse_intent, parse_reply_command
+from core.contacts import fuzzy_match_contact, load_json, lookup_contact
+from core.intent import parse_intent
 from core.messaging import (
     generate_message,
     generate_reply,
@@ -111,9 +111,9 @@ def speak_endpoint():
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.70,
-            "similarity_boost": 0.55,
-            "style": 0.15,
+            "stability": 0.5,
+            "similarity_boost": 0.75,
+            "style": 0.3,
             "use_speaker_boost": True,
         },
     )
@@ -150,15 +150,25 @@ def process_command():
     twilio = _get_twilio()
     twilio_number = _get_twilio_number()
 
-    reply_parsed = parse_reply_command(text)
-    if reply_parsed:
-        name, message_intent = reply_parsed
+    try:
+        intent = parse_intent(text, list(contacts.keys()))
+    except Exception as e:
+        return jsonify({"error": f"failed to parse intent: {e}"}), 500
+
+    intent_type = intent.get("intent_type", "UNKNOWN")
+
+    if intent_type == "REPLY":
+        name = intent.get("recipient")
+        message_text = intent.get("message", "")
+        if not name or not message_text:
+            return jsonify({"error": "could not parse reply"}), 400
+
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
             return jsonify({"error": f"unknown contact: {name}"}), 400
 
         phone = contacts[matched]
-        reply_text = generate_reply(claude, voice_profile, message_intent)
+        reply_text = generate_reply(claude, voice_profile, message_text)
         confirmation = f"Jag svarar {matched}: {reply_text}"
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
@@ -173,43 +183,53 @@ def process_command():
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
 
-    try:
-        intent = parse_intent(claude, text)
-    except Exception as e:
-        return jsonify({"error": f"failed to parse intent: {e}"}), 500
+    elif intent_type == "INVITE":
+        name = intent.get("recipient")
+        if not name:
+            return jsonify({"error": "no recipient found"}), 400
 
-    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
-    if unresolved:
-        return jsonify({"error": f"unknown contacts: {', '.join(unresolved)}"}), 400
+        matched = fuzzy_match_contact(name, contacts)
+        if not matched:
+            return jsonify({"error": f"unknown contact: {name}"}), 400
 
-    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
-    message = generate_message(claude, voice_profile, intent)
-
-    sent = []
-    errors = []
-    for recipient in intent["recipients"]:
-        phone = contacts[recipient]
+        message = generate_message(claude, voice_profile, intent)
+        phone = contacts[matched]
         try:
             send_sms(twilio, twilio_number, phone, message)
-            save_context(recipient, message, message_type="invite",
+            save_context(matched, message, message_type="invite",
                          event=intent.get("event"), time=intent.get("time"))
-            sent.append(recipient)
+            confirmation = f"Jag skickar till {matched}, {message}"
+            return jsonify({
+                "status": "sent",
+                "type": "command",
+                "message": message,
+                "event": intent.get("event"),
+                "time": intent.get("time"),
+                "sent_to": [matched],
+                "errors": [],
+                "confirmation": confirmation,
+            })
         except Exception as e:
-            errors.append(f"{recipient}: {e}")
+            return jsonify({"error": f"failed to send: {e}"}), 500
 
-    names = ", ".join(sent)
-    confirmation = f"Jag skickar till {names}, {message}"
+    elif intent_type == "CHECK_STATUS":
+        name = intent.get("recipient", "")
+        return jsonify({
+            "status": "ok",
+            "type": "check_status",
+            "recipient": name,
+            "confirmation": f"Kollar om {name} har svarat",
+        })
 
-    return jsonify({
-        "status": "sent" if sent else "failed",
-        "type": "command",
-        "message": message,
-        "event": intent.get("event"),
-        "time": intent.get("time"),
-        "sent_to": sent,
-        "errors": errors,
-        "confirmation": confirmation,
-    })
+    elif intent_type == "EXIT":
+        return jsonify({
+            "status": "ok",
+            "type": "exit",
+            "confirmation": "Avslutar",
+        })
+
+    else:
+        return jsonify({"error": "could not understand command"}), 400
 
 
 @app.route("/replies", methods=["GET"])

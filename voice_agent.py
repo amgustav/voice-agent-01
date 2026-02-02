@@ -11,8 +11,8 @@ from twilio.rest import Client
 
 from voice_input import record_audio, transcribe, cleanup_audio
 from voice_output import speak
-from core.contacts import load_json, fuzzy_match_contact, resolve_recipients
-from core.intent import parse_intent, parse_reply_command, is_actionable, is_exit_command
+from core.contacts import load_json, fuzzy_match_contact
+from core.intent import parse_intent, is_actionable, is_exit_command
 from core.messaging import generate_message, generate_reply, send_sms
 
 load_dotenv()
@@ -21,7 +21,7 @@ RAILWAY_URL = "https://adaptable-endurance-production-4f7e.up.railway.app"
 
 
 def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message):
-    """Handle 'svara [name] [message]' command."""
+    """Handle reply command: send exact message to contact."""
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
         print(f"Error: unknown contact: {name}")
@@ -56,53 +56,77 @@ def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, 
         speak(f"Kunde inte skicka till {name}")
 
 
-def process_command(claude, twilio, twilio_number, voice_profile, contacts, text):
-    intent = parse_intent(claude, text)
-    print(f"Intent: event={intent['event']}, time={intent.get('time')}, recipients={intent['recipients']}")
-
-    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
-    if unresolved:
-        print(f"Error: unknown contacts: {', '.join(unresolved)}")
+def process_invite(claude, twilio, twilio_number, voice_profile, contacts, intent):
+    """Handle invite command: generate and send casual Swedish invite."""
+    name = intent.get("recipient")
+    if not name:
+        print("Error: no recipient in intent")
+        speak("Förstod inte vem du menar")
         return
 
-    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
-    print(f"Resolved recipients: {intent['recipients']}")
+    matched = fuzzy_match_contact(name, contacts)
+    if not matched:
+        print(f"Error: unknown contact: {name}")
+        speak(f"Känner inte till {name}")
+        return
 
-    message = generate_message(claude, voice_profile, intent)
+    name = matched
+    phone = contacts[name]
+    event = intent.get("event", "")
+    time_str = intent.get("time")
+    print(f"Intent: event={event}, time={time_str}, recipient={name}")
+
+    message = generate_message(claude, voice_profile, {"event": event, "time": time_str})
     print(f"Message: \"{message}\"")
 
-    sent = []
-    for recipient in intent["recipients"]:
-        phone = contacts[recipient]
+    try:
+        sid = send_sms(twilio, twilio_number, phone, message)
+        print(f"Sent to {name} ({phone}) — SID: {sid}")
         try:
-            sid = send_sms(twilio, twilio_number, phone, message)
-            print(f"Sent to {recipient} ({phone}) — SID: {sid}")
-            sent.append(recipient)
-        except Exception as e:
-            print(f"Failed to send to {recipient} ({phone}): {e}")
-
-    for recipient in sent:
-        phone = contacts[recipient]
-        try:
-            resp = requests.post(
+            requests.post(
                 f"{RAILWAY_URL}/save-context",
                 json={
-                    "recipient": recipient,
+                    "recipient": name,
                     "phone": phone,
                     "message": message,
-                    "event": intent.get("event"),
-                    "time": intent.get("time"),
+                    "event": event,
+                    "time": time_str,
                     "timestamp": datetime.now().isoformat(),
                 },
             )
-            resp.raise_for_status()
-            print(f"Context synced to server for {recipient}")
+            print(f"Context synced to server for {name}")
         except Exception as e:
-            print(f"Context sync failed for {recipient}: {e}")
+            print(f"Context sync failed for {name}: {e}")
+        speak(f"Meddelande skickat till {name}")
+    except Exception as e:
+        print(f"Failed to send to {name} ({phone}): {e}")
+        speak(f"Kunde inte skicka till {name}")
 
-    if sent:
-        names = ", ".join(sent)
-        speak(f"Meddelande skickat till {names}")
+
+def handle_intent(claude, twilio, twilio_number, voice_profile, contacts, text):
+    """Parse intent with Claude and route to appropriate handler."""
+    intent = parse_intent(text, list(contacts.keys()))
+    intent_type = intent.get("intent_type", "UNKNOWN")
+    print(f"Intent type: {intent_type}, confidence: {intent.get('confidence')}")
+
+    if intent_type == "EXIT":
+        return "EXIT"
+    elif intent_type == "REPLY":
+        name = intent.get("recipient")
+        message = intent.get("message")
+        if not name or not message:
+            speak("Förstod inte, försök igen")
+            return None
+        process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message)
+    elif intent_type == "INVITE":
+        process_invite(claude, twilio, twilio_number, voice_profile, contacts, intent)
+    elif intent_type == "CHECK_STATUS":
+        name = intent.get("recipient", "")
+        speak(f"Kollar om {name} har svarat")
+    else:
+        speak("Förstod inte, försök igen")
+
+    return intent_type
 
 
 def main():
@@ -160,15 +184,10 @@ def main():
                     continue
 
                 print("Bearbetar...")
-                reply_parsed = parse_reply_command(text)
-                if reply_parsed:
-                    name, message = reply_parsed
-                    if not message.strip():
-                        speak("Förstod inte, försök igen")
-                        continue
-                    process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
-                else:
-                    process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+                result = handle_intent(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+                if result == "EXIT":
+                    print("Avslutar.")
+                    break
                 print("Done.")
         finally:
             cleanup_audio()
@@ -193,15 +212,7 @@ def main():
             print(f"No valid command or contact found in: \"{text}\"")
             return
 
-        reply_parsed = parse_reply_command(text)
-        if reply_parsed:
-            name, message = reply_parsed
-            if not message.strip():
-                print("Tomt meddelande, avbryter.")
-                return
-            process_reply(claude, twilio_client, twilio_number, voice_profile, contacts, name, message)
-        else:
-            process_command(claude, twilio_client, twilio_number, voice_profile, contacts, text)
+        result = handle_intent(claude, twilio_client, twilio_number, voice_profile, contacts, text)
         print("Done.")
 
 
