@@ -111,9 +111,9 @@ def speak_endpoint():
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.65,
-            "similarity_boost": 0.6,
-            "style": 0.2,
+            "stability": 0.70,
+            "similarity_boost": 0.55,
+            "style": 0.15,
             "use_speaker_boost": True,
         },
     )

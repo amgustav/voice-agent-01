@@ -36,8 +36,8 @@ def speak(text):
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.7,
-            "similarity_boost": 0.5,
+            "stability": 0.70,
+            "similarity_boost": 0.55,
             "style": 0.15,
             "use_speaker_boost": True,
         },

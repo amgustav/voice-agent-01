@@ -5,7 +5,7 @@ from core.contacts import fuzzy_match_contact
 
 MODEL = "claude-sonnet-4-5-20250929"
 EXIT_WORDS = {"avsluta", "sluta", "quit"}
-COMMAND_WORDS = {"fråga", "fraga", "svara", "svar", "avsluta", "sluta", "skicka", "meddela"}
+COMMAND_WORDS = {"fråga", "fraga", "svara", "svar", "avsluta", "sluta", "skicka", "meddela", "säg"}
 
 
 def strip_markdown_codeblock(text):
@@ -45,12 +45,12 @@ def parse_intent(client, user_input):
 
 
 def parse_reply_command(text):
-    """Parse 'svara/svar [name] [message]' from text.
+    """Parse 'svara/svar/säg till/meddela/skicka till [name] [message]' from text.
 
     Returns (name, message) or None.
     """
     text = text.replace(",", "").strip()
-    match = re.search(r"(?i)(?:svara|svar)\s+(\w+)\s+(.+)", text)
+    match = re.search(r"(?i)(?:svara|svar|säg\s+till|meddela|skicka\s+till)\s+(\w+)\s+(.+)", text)
     if match:
         return match.group(1).lower(), match.group(2)
     return None
