@@ -580,7 +580,19 @@
             if (interp === 'YES') return name + ' sa ja';
             if (interp === 'NO') return name + ' kan inte';
             if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid');
-            if (interp === 'QUESTION') return name + ' frågar ' + (detail || reply.message);
+            if (interp === 'QUESTION') {
+                const question = detail || reply.message || '';
+                const shortQuestions = {
+                    'vart': 'vill veta var ni ska ses',
+                    'var': 'vill veta var ni ska ses',
+                    'när': 'vill veta när',
+                    'vilken tid': 'frågar vilken tid det blir',
+                };
+                const cleaned = question.toLowerCase().replace(/[?.! ]+$/g, '').trim();
+                const extended = shortQuestions[cleaned];
+                if (extended) return name + ' ' + extended;
+                return name + ' frågar ' + question;
+            }
             if (interp === 'COUNTER') return name + ' föreslår ' + (detail || reply.message) + ' istället';
             return name + ' svarade: ' + reply.message;
         }
