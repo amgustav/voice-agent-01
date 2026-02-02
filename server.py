@@ -69,7 +69,9 @@ def interpret_reply(client, message_body, context=None):
 @app.route("/save-context", methods=["POST"])
 def save_context_endpoint():
     data = request.get_json()
+    print(f"[save-context] Received request: {json.dumps(data)}")
     if not data or "recipient" not in data:
+        print("[save-context] Error: missing recipient")
         return {"error": "missing recipient"}, 400
 
     save_context(
@@ -79,6 +81,7 @@ def save_context_endpoint():
         event=data.get("event"),
         time=data.get("time"),
     )
+    print(f"[save-context] Saved context for {data['recipient']}: event={data.get('event')}, time={data.get('time')}")
     return {"status": "ok"}, 200
 
 
@@ -93,14 +96,24 @@ def webhook():
 
     context = get_recent_context(name) if name else None
 
+    if context:
+        print(f"[webhook] Found context for {display_name}: event={context.get('event')}, time={context.get('time')}")
+    else:
+        print(f"[webhook] No context found for {display_name}")
+
     claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
     classification = interpret_reply(claude, body, context=context)
 
-    print(f'[{display_name}] replied: "{body}" -> Interpreted as: {classification}')
+    print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification}')
 
     event_info = ""
     if context:
-        event_info = f" about {context.get('event', 'your message')}"
+        event = context.get("event", "")
+        time = context.get("time", "")
+        if event and time:
+            event_info = f" about {event} {time}"
+        elif event:
+            event_info = f" about {event}"
 
     if classification == "YES":
         notification = f"{display_name} replied YES{event_info}"

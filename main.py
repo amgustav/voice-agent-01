@@ -141,19 +141,22 @@ def main():
             )
             if railway_url:
                 try:
-                    requests.post(
-                        f"{railway_url}/save-context",
-                        json={
-                            "recipient": recipient,
-                            "message": message,
-                            "message_type": "invite",
-                            "event": intent["event"],
-                            "time": intent.get("time"),
-                        },
-                        timeout=5,
-                    )
+                    sync_url = f"{railway_url}/save-context"
+                    sync_payload = {
+                        "recipient": recipient,
+                        "message": message,
+                        "message_type": "invite",
+                        "event": intent["event"],
+                        "time": intent.get("time"),
+                    }
+                    print(f"Syncing context to Railway: POST {sync_url}")
+                    print(f"Payload: {json.dumps(sync_payload)}")
+                    resp = requests.post(sync_url, json=sync_payload, timeout=5)
+                    print(f"Railway response: {resp.status_code} {resp.text}")
                 except requests.RequestException as e:
                     print(f"Warning: failed to sync context to Railway: {e}")
+            else:
+                print("Warning: RAILWAY_URL not set, skipping remote context sync")
             print(f"Sent to {recipient} ({phone}) — SID: {sid}")
         except Exception as e:
             print(f"Failed to send to {recipient} ({phone}): {e}")
