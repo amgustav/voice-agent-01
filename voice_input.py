@@ -10,7 +10,7 @@ from openai import OpenAI
 
 
 SAMPLE_RATE = 16000
-ENERGY_THRESHOLD = 0.001
+ENERGY_THRESHOLD = 0.003
 FRAME_MS = 30
 MIN_RECORD_DURATION = 3.0
 MAX_RECORD_DURATION = 15.0
@@ -190,7 +190,8 @@ def is_valid_transcription(text):
     # Reject common Whisper hallucinations on silence
     gibberish_markers = [
         "amara.org", "undertexter", "undertextning", "prenumerera",
-        "gilla", "subscribe", "thank you for watching",
+        "gilla", "subscribe", "thank you", "watching", "video",
+        "like and share", "patreon",
         "tack för att ni tittade", "musik", "♪",
     ]
     for marker in gibberish_markers:
