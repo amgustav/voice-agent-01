@@ -7,13 +7,14 @@ VOICES = {
     "adam": "pNInz6obpgDQGcFmaJgB",
     "rachel": "21m00Tcm4TlvDq8ikWAM",
     "julian": "nPczCjzI2devNBz1zQrb",
+    "mathias": "ygiXC2Oa1BiHksD3WkJZ",
     "domi": "AZnzlk1XvdvUeBnXmlld",
     "bella": "EXAVITQu4vr4xnSDxMaL",
     "josh": "TxGEqnHWrfWFTfGW9XjX",
     "sam": "yoZ06aMxZJJ28mfd3POQ",
 }
 
-DEFAULT_VOICE = "julian"
+DEFAULT_VOICE = "mathias"
 
 
 def speak(text, voice=None):
