@@ -214,11 +214,26 @@ def process_command():
 
     elif intent_type == "CHECK_STATUS":
         name = intent.get("recipient", "")
+        matched = fuzzy_match_contact(name, contacts) if name else None
+
+        if not matched:
+            return jsonify({"error": f"unknown contact: {name}"}), 400
+
+        unspoken = get_unspoken_replies()
+        contact_replies = [r for r in unspoken if r.get("recipient", "").lower() == matched.lower()]
+
+        if contact_replies:
+            reply = contact_replies[-1]
+            speech = f"{matched} har svarat: {reply['message']}"
+            mark_reply_spoken(reply["id"])
+        else:
+            speech = f"{matched} har inte svarat än"
+
         return jsonify({
             "status": "ok",
             "type": "check_status",
-            "recipient": name,
-            "confirmation": f"Kollar om {name} har svarat",
+            "recipient": matched,
+            "confirmation": speech,
         })
 
     elif intent_type == "EXIT":
