@@ -89,9 +89,11 @@ def interpret_reply(client, message_body, context=None):
             "COUNTER = proposing a different activity or format (e.g. 'hellre middag än lunch', 'kan vi köra bowling istället'). "
             "OTHER = unclear or unrelated.\n"
             + context_info +
-            "For RESCHEDULE: extract the new proposed time in 'detail'.\n"
-            "For QUESTION: extract what they are asking about in 'detail'.\n"
-            "For COUNTER: extract what they are proposing instead in 'detail'.\n"
+            "For RESCHEDULE: extract the new proposed time in 'detail'. Write in Swedish.\n"
+            "For QUESTION: extract what they are asking about in 'detail'. "
+            "Write as a short Swedish phrase (e.g. 'vart', 'när', 'vilken tid', 'vilken restaurang'). "
+            "Do NOT add English words or annotations like '(location)'.\n"
+            "For COUNTER: extract what they are proposing instead in 'detail'. Write in Swedish.\n"
             "Respond with ONLY a single valid JSON object. "
             "No explanation, no markdown, no code blocks.\n"
             'Schema: {"classification": "YES"|"NO"|"RESCHEDULE"|"QUESTION"|"COUNTER"|"OTHER", "detail": string|null}'
@@ -116,20 +118,12 @@ def build_speech_text(reply):
     time_str = context.get("time", "")
 
     if interpretation == "YES":
-        text = f"{name} svarade ja"
-        if event:
-            text += f" på {event}"
-            if time_str:
-                text += f" {time_str}"
+        text = f"{name} sa ja"
     elif interpretation == "NO":
-        text = f"{name} svarade nej"
-        if event:
-            text += f" på {event}"
-            if time_str:
-                text += f" {time_str}"
+        text = f"{name} kan inte"
     elif interpretation == "RESCHEDULE":
         new_time = detail if detail else "en annan tid"
-        text = f"{name} vill byta till {new_time} istället"
+        text = f"{name} vill byta till {new_time}"
     elif interpretation == "QUESTION":
         question = detail if detail else reply.get("message", "")
         text = f"{name} frågar {question}"

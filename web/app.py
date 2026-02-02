@@ -2,7 +2,7 @@ import os
 
 import anthropic
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 from twilio.rest import Client
 
 from core.contacts import fuzzy_match_contact, load_json, resolve_recipients
@@ -34,6 +34,29 @@ def _get_twilio_number():
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/speak", methods=["POST"])
+def speak_endpoint():
+    """Generate speech audio from text via ElevenLabs."""
+    data = request.get_json()
+    text = data.get("text", "").strip() if data else ""
+    if not text:
+        return jsonify({"error": "no text"}), 400
+
+    api_key = os.getenv("ELEVENLABS_API_KEY")
+    if not api_key:
+        return jsonify({"error": "ELEVENLABS_API_KEY not set"}), 500
+
+    from elevenlabs.client import ElevenLabs
+    client = ElevenLabs(api_key=api_key)
+    audio = client.text_to_speech.convert(
+        voice_id="ygiXC2Oa1BiHksD3WkJZ",
+        text=text.rstrip() + "...",
+        model_id="eleven_multilingual_v2",
+    )
+    audio_bytes = b"".join(audio)
+    return Response(audio_bytes, content_type="audio/mpeg")
 
 
 @app.route("/transcribe", methods=["POST"])
@@ -77,6 +100,7 @@ def process_command():
 
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_intent)
+        confirmation = f"Jag svarar {matched}: {reply_text}"
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
@@ -85,6 +109,7 @@ def process_command():
                 "type": "reply",
                 "recipient": matched,
                 "message": reply_text,
+                "confirmation": confirmation,
             })
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
@@ -114,6 +139,12 @@ def process_command():
         except Exception as e:
             errors.append(f"{recipient}: {e}")
 
+    names = ", ".join(sent)
+    if intent.get("event"):
+        confirmation = f"Jag frågar {names} om {intent['event']}"
+    else:
+        confirmation = f"Jag skickar till {names}"
+
     return jsonify({
         "status": "sent" if sent else "failed",
         "type": "command",
@@ -122,6 +153,7 @@ def process_command():
         "time": intent.get("time"),
         "sent_to": sent,
         "errors": errors,
+        "confirmation": confirmation,
     })
 
 

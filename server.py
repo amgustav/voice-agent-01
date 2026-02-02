@@ -60,22 +60,13 @@ def webhook():
 
     print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
 
-    event_info = ""
-    if context:
-        event = context.get("event", "")
-        time_str = context.get("time", "")
-        if event and time_str:
-            event_info = f" about {event} {time_str}"
-        elif event:
-            event_info = f" about {event}"
-
     if classification == "YES":
-        notification = f"{display_name} replied YES{event_info}"
+        notification = f"{display_name} sa ja"
     elif classification == "NO":
-        notification = f"{display_name} replied NO{event_info}"
+        notification = f"{display_name} kan inte"
     elif classification == "RESCHEDULE":
         new_time = detail if detail else body
-        notification = f"{display_name} vill byta till {new_time} istället"
+        notification = f"{display_name} vill byta till {new_time}"
     elif classification == "QUESTION":
         question = detail if detail else body
         notification = f"{display_name} frågar {question}"
@@ -83,7 +74,7 @@ def webhook():
         proposal = detail if detail else body
         notification = f"{display_name} föreslår {proposal} istället"
     else:
-        notification = f"{display_name} replied: {body}"
+        notification = f"{display_name} svarade: {body}"
 
     store_reply(display_name, body, classification, context, detail=detail)
 

@@ -64,6 +64,11 @@
             background: #1a1a1a;
         }
 
+        .mic-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
         .mic-btn.recording {
             border-color: #e53e3e;
             background: #1a0a0a;
@@ -77,9 +82,20 @@
             cursor: wait;
         }
 
+        .mic-btn.speaking {
+            border-color: #4299e1;
+            color: #4299e1;
+            animation: pulse-blue 1.5s ease-in-out infinite;
+        }
+
         @keyframes pulse {
             0%, 100% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.3); }
             50% { box-shadow: 0 0 0 16px rgba(229, 62, 62, 0); }
+        }
+
+        @keyframes pulse-blue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(66, 153, 225, 0.3); }
+            50% { box-shadow: 0 0 0 16px rgba(66, 153, 225, 0); }
         }
 
         .mic-label {
@@ -236,12 +252,28 @@
     </div>
 
     <script>
+        // --- State ---
         let audioCtx = null;
         let stream = null;
         let processor = null;
+        let analyser = null;
         let audioChunks = [];
         let recording = false;
+        let speechDetected = false;
+        let silenceStart = null;
+        let silenceCheckInterval = null;
+        let recordingTimeout = null;
+        let noSpeechTimeout = null;
+        let isSpeaking = false;
+        let spokenReplyIds = new Set();
 
+        // --- Config ---
+        const SILENCE_THRESHOLD = 0.01;
+        const SILENCE_DURATION = 2000;
+        const MAX_RECORD_MS = 15000;
+        const NO_SPEECH_MS = 8000;
+
+        // --- DOM ---
         const micBtn = document.getElementById('micBtn');
         const micLabel = document.getElementById('micLabel');
         const statusBody = document.getElementById('statusBody');
@@ -259,7 +291,7 @@
             resultBody.className = 'panel-body' + (cls ? ' ' + cls : '');
         }
 
-        // WAV encoding
+        // --- WAV encoding ---
         function writeString(view, offset, str) {
             for (let i = 0; i < str.length; i++) {
                 view.setUint8(offset + i, str.charCodeAt(i));
@@ -291,11 +323,46 @@
             return new Blob([buf], { type: 'audio/wav' });
         }
 
-        async function toggleRecording() {
+        // --- Voice output ---
+        async function speakText(text) {
+            isSpeaking = true;
+            micBtn.disabled = true;
+            micBtn.className = 'mic-btn speaking';
+            micLabel.textContent = '';
+            try {
+                const resp = await fetch('/speak', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text }),
+                });
+                if (resp.ok) {
+                    const blob = await resp.blob();
+                    const url = URL.createObjectURL(blob);
+                    const audio = new Audio(url);
+                    await new Promise(resolve => {
+                        audio.onended = resolve;
+                        audio.onerror = resolve;
+                        audio.play().catch(resolve);
+                    });
+                    URL.revokeObjectURL(url);
+                }
+            } catch (e) {
+                console.error('Speak error:', e);
+            }
+            isSpeaking = false;
+            micBtn.disabled = false;
+            micBtn.className = 'mic-btn';
+            micLabel.textContent = 'Tap to speak';
+        }
+
+        // --- Recording with silence detection ---
+        function toggleRecording() {
+            if (isSpeaking) return;
             if (recording) {
-                stopRecording();
+                clearTimers();
+                stopAndProcess();
             } else {
-                await startRecording();
+                startRecording();
             }
         }
 
@@ -309,9 +376,16 @@
 
             audioCtx = new AudioContext();
             const source = audioCtx.createMediaStreamSource(stream);
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 2048;
+            source.connect(analyser);
+
             processor = audioCtx.createScriptProcessor(4096, 1, 1);
             audioChunks = [];
             recording = true;
+            speechDetected = false;
+            silenceStart = null;
 
             processor.onaudioprocess = function(e) {
                 if (recording) {
@@ -322,24 +396,92 @@
             source.connect(processor);
             processor.connect(audioCtx.destination);
 
+            silenceCheckInterval = setInterval(checkSilence, 100);
+
+            recordingTimeout = setTimeout(() => {
+                if (recording) {
+                    clearTimers();
+                    stopAndProcess();
+                }
+            }, MAX_RECORD_MS);
+
+            noSpeechTimeout = setTimeout(() => {
+                if (recording && !speechDetected) {
+                    clearTimers();
+                    recording = false;
+                    cleanupAudio();
+                    setStatus('No speech detected', 'error');
+                    micBtn.className = 'mic-btn';
+                    micLabel.textContent = 'Tap to speak';
+                }
+            }, NO_SPEECH_MS);
+
             micBtn.className = 'mic-btn recording';
-            micLabel.textContent = 'Recording... tap to stop';
+            micLabel.textContent = 'Listening...';
             setStatus('Listening...');
         }
 
-        async function stopRecording() {
-            recording = false;
-            const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+        function checkSilence() {
+            if (!recording || !analyser) return;
 
+            const dataArray = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(dataArray);
+
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i] * dataArray[i];
+            }
+            const rms = Math.sqrt(sum / dataArray.length);
+
+            if (rms > SILENCE_THRESHOLD) {
+                speechDetected = true;
+                silenceStart = null;
+                if (noSpeechTimeout) {
+                    clearTimeout(noSpeechTimeout);
+                    noSpeechTimeout = null;
+                }
+            } else if (speechDetected) {
+                if (!silenceStart) {
+                    silenceStart = Date.now();
+                } else if (Date.now() - silenceStart >= SILENCE_DURATION) {
+                    clearTimers();
+                    stopAndProcess();
+                }
+            }
+        }
+
+        function clearTimers() {
+            if (silenceCheckInterval) { clearInterval(silenceCheckInterval); silenceCheckInterval = null; }
+            if (recordingTimeout) { clearTimeout(recordingTimeout); recordingTimeout = null; }
+            if (noSpeechTimeout) { clearTimeout(noSpeechTimeout); noSpeechTimeout = null; }
+        }
+
+        function cleanupAudio() {
             if (processor) processor.disconnect();
             if (stream) stream.getTracks().forEach(t => t.stop());
             if (audioCtx) audioCtx.close();
+            processor = null;
+            stream = null;
+            audioCtx = null;
+            analyser = null;
+        }
+
+        async function stopAndProcess() {
+            recording = false;
+            const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+            cleanupAudio();
+
+            if (!audioChunks.length) {
+                setStatus('No audio recorded', 'error');
+                micBtn.className = 'mic-btn';
+                micLabel.textContent = 'Tap to speak';
+                return;
+            }
 
             micBtn.className = 'mic-btn processing';
             micLabel.textContent = 'Processing...';
             setStatus('Transcribing...');
 
-            // Merge chunks
             let length = audioChunks.reduce((a, c) => a + c.length, 0);
             let samples = new Float32Array(length);
             let offset = 0;
@@ -371,6 +513,7 @@
             micLabel.textContent = 'Tap to speak';
         }
 
+        // --- Text input ---
         async function sendText() {
             const input = document.getElementById('textInput');
             const text = input.value.trim();
@@ -378,61 +521,93 @@
             await sendCommand(text);
         }
 
+        // --- Command processing with voice confirmation ---
         async function sendCommand(text) {
             setStatus('Processing command...');
             try {
                 const resp = await fetch('/command', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: text }),
+                    body: JSON.stringify({ text }),
                 });
                 const data = await resp.json();
 
                 if (data.error) {
                     setResult(data.error, 'error');
                     setStatus('Failed', 'error');
-                } else if (data.type === 'reply') {
-                    setResult('Reply sent to ' + data.recipient + ': "' + data.message + '"', 'success');
-                    setStatus('Reply sent', 'success');
+                    return;
+                }
+
+                if (data.confirmation) {
+                    setStatus('Speaking...');
+                    await speakText(data.confirmation);
+                }
+
+                if (data.type === 'reply') {
+                    setResult('Svar till ' + data.recipient + ': "' + data.message + '"', 'success');
                 } else {
                     const recipients = (data.sent_to || []).join(', ');
-                    setResult('Sent to ' + recipients + ': "' + data.message + '"', 'success');
-                    setStatus('Message sent', 'success');
+                    setResult('Skickat till ' + recipients + ': "' + data.message + '"', 'success');
                 }
+
+                await speakText('Skickat');
+                setStatus('Done', 'success');
             } catch (e) {
                 setResult('Request failed: ' + e.message, 'error');
                 setStatus('Error', 'error');
             }
         }
 
-        // Poll replies
+        // --- Reply polling with voice ---
         const BADGE_CLASS = {
             'YES': 'badge-yes', 'NO': 'badge-no',
             'RESCHEDULE': 'badge-reschedule', 'QUESTION': 'badge-question',
             'COUNTER': 'badge-counter', 'OTHER': 'badge-other',
         };
 
+        function buildReplyText(reply) {
+            const name = reply.recipient || 'unknown';
+            const interp = reply.interpretation;
+            const detail = reply.detail;
+            if (interp === 'YES') return name + ' sa ja';
+            if (interp === 'NO') return name + ' kan inte';
+            if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid');
+            if (interp === 'QUESTION') return name + ' frågar ' + (detail || reply.message);
+            if (interp === 'COUNTER') return name + ' föreslår ' + (detail || reply.message) + ' istället';
+            return name + ' svarade: ' + reply.message;
+        }
+
+        function renderReplies(replies) {
+            const container = document.getElementById('repliesBody');
+            if (!replies.length) {
+                container.innerHTML = '<div class="empty-state">No replies yet</div>';
+                return;
+            }
+            const recent = replies.slice(-20).reverse();
+            container.innerHTML = recent.map(r => {
+                const cls = BADGE_CLASS[r.interpretation] || 'badge-other';
+                return '<div class="reply-item">'
+                    + '<span class="reply-name">' + esc(r.recipient) + '</span>'
+                    + '<span class="reply-badge ' + cls + '">' + esc(r.interpretation) + '</span>'
+                    + '<div class="reply-msg">' + esc(r.message) + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+
         async function loadReplies() {
             try {
                 const resp = await fetch('/replies');
                 const replies = await resp.json();
-                const container = document.getElementById('repliesBody');
 
-                if (!replies.length) {
-                    container.innerHTML = '<div class="empty-state">No replies yet</div>';
-                    return;
+                for (const reply of replies) {
+                    if (!spokenReplyIds.has(reply.id)) {
+                        spokenReplyIds.add(reply.id);
+                        const text = buildReplyText(reply);
+                        await speakText(text);
+                    }
                 }
 
-                // Show most recent first, limit to 20
-                const recent = replies.slice(-20).reverse();
-                container.innerHTML = recent.map(r => {
-                    const cls = BADGE_CLASS[r.interpretation] || 'badge-other';
-                    return '<div class="reply-item">'
-                        + '<span class="reply-name">' + esc(r.recipient) + '</span>'
-                        + '<span class="reply-badge ' + cls + '">' + esc(r.interpretation) + '</span>'
-                        + '<div class="reply-msg">' + esc(r.message) + '</div>'
-                        + '</div>';
-                }).join('');
+                renderReplies(replies);
             } catch (e) {
                 // silent
             }
@@ -444,8 +619,20 @@
             return d.innerHTML;
         }
 
-        // Poll every 5 seconds
-        loadReplies();
+        // --- Initialize ---
+        // Load existing replies silently (mark as seen, don't speak)
+        async function initReplies() {
+            try {
+                const resp = await fetch('/replies');
+                const replies = await resp.json();
+                replies.forEach(r => spokenReplyIds.add(r.id));
+                renderReplies(replies);
+            } catch (e) {
+                // silent
+            }
+        }
+
+        initReplies();
         setInterval(loadReplies, 5000);
     </script>
 </body>
