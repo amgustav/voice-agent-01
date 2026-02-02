@@ -3,7 +3,7 @@ import os
 
 import anthropic
 from dotenv import load_dotenv
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from twilio.rest import Client
 
 from core.contacts import fuzzy_match_contact, load_json, lookup_contact, resolve_recipients
@@ -26,7 +26,7 @@ from core.transcription import transcribe_wav_bytes
 
 load_dotenv()
 
-app = Flask(__name__, template_folder="web/templates")
+app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
 
 
 def _get_claude():
@@ -50,6 +50,26 @@ def _get_twilio_number():
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory("web/static", "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/icon-192.png")
+def icon_192():
+    return send_from_directory("web/static", "icon-192.png", mimetype="image/png")
+
+
+@app.route("/icon-512.png")
+def icon_512():
+    return send_from_directory("web/static", "icon-512.png", mimetype="image/png")
+
+
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory("web/static", "sw.js", mimetype="application/javascript")
 
 
 @app.route("/speak", methods=["POST"])
