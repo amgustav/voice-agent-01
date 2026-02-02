@@ -1,9 +1,11 @@
 import json
 import os
+import threading
+import time
 
 import anthropic
 from dotenv import load_dotenv
-from flask import Flask, request, Response
+from flask import Flask, jsonify, request, Response
 from twilio.rest import Client
 
 from context import get_recent_context, save_context
@@ -13,6 +15,36 @@ load_dotenv()
 MODEL = "claude-sonnet-4-5-20250929"
 
 app = Flask(__name__)
+
+REPLIES_FILE = "replies.json"
+replies_lock = threading.Lock()
+
+
+def load_replies():
+    if os.path.exists(REPLIES_FILE):
+        with open(REPLIES_FILE) as f:
+            return json.load(f)
+    return []
+
+
+def save_replies(replies):
+    with open(REPLIES_FILE, "w") as f:
+        json.dump(replies, f, indent=2)
+
+
+def store_reply(name, body, classification, event_info):
+    with replies_lock:
+        replies = load_replies()
+        replies.append({
+            "id": len(replies),
+            "name": name,
+            "body": body,
+            "classification": classification,
+            "event_info": event_info,
+            "spoken": False,
+            "timestamp": time.time(),
+        })
+        save_replies(replies)
 
 
 def load_json(path):
@@ -124,6 +156,8 @@ def webhook():
     else:
         notification = f"{display_name} replied (OTHER): {body}"
 
+    store_reply(display_name, body, classification, event_info)
+
     my_number = os.getenv("MY_PHONE_NUMBER")
     if my_number:
         twilio_client = Client(
@@ -139,6 +173,30 @@ def webhook():
 
     twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
     return Response(twiml, content_type="application/xml")
+
+
+@app.route("/recent-replies", methods=["GET"])
+def recent_replies():
+    with replies_lock:
+        replies = load_replies()
+        unspoken = [r for r in replies if not r["spoken"]]
+    return jsonify(unspoken)
+
+
+@app.route("/mark-spoken", methods=["POST"])
+def mark_spoken():
+    data = request.get_json()
+    reply_id = data.get("id") if data else None
+    if reply_id is None:
+        return {"error": "missing id"}, 400
+    with replies_lock:
+        replies = load_replies()
+        for r in replies:
+            if r["id"] == reply_id:
+                r["spoken"] = True
+                save_replies(replies)
+                return {"status": "ok"}, 200
+    return {"error": "not found"}, 404
 
 
 if __name__ == "__main__":
