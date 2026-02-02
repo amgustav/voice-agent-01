@@ -10,7 +10,7 @@ from openai import OpenAI
 
 
 SAMPLE_RATE = 16000
-ENERGY_THRESHOLD = 0.005
+ENERGY_THRESHOLD = 0.001
 FRAME_MS = 30
 MIN_RECORD_DURATION = 3.0
 MAX_RECORD_DURATION = 15.0
@@ -116,15 +116,7 @@ def _record_audio_inner(stop_event):
     avg_energy = np.abs(audio).mean()
     print(f"Recording stopped. Duration: {duration:.1f}s, Energy: {avg_energy:.4f}")
 
-    if avg_energy < 0.003:
-        _low_energy_count += 1
-        print(f"Low energy streak: {_low_energy_count}/3")
-    else:
-        _low_energy_count = 0
-
-    if avg_energy < ENERGY_THRESHOLD:
-        print("Audio too quiet, skipping transcription.")
-        return None
+    _low_energy_count = 0
 
     return audio
 
