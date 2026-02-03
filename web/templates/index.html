@@ -264,19 +264,29 @@
             font-size: 0.75rem;
             font-weight: 300;
             line-height: 1.5;
+            transition: opacity 0.4s ease, transform 0.4s ease;
         }
 
-        /* Live transcript display */
-        .transcript {
-            margin-top: 12px;
+        /* Live caption bar */
+        .caption-bar {
+            margin-top: 16px;
             width: 90vw;
             max-width: 380px;
-            min-height: 20px;
-            font-size: 0.72rem;
+            min-height: 36px;
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border-radius: 18px;
+            font-size: 0.82rem;
             font-weight: 300;
-            color: #888;
+            color: #aaa;
             text-align: center;
             line-height: 1.4;
+            transition: color 0.3s ease, background 0.3s ease;
+        }
+
+        .caption-bar.active {
+            color: #333;
+            background: #eee;
         }
     </style>
 </head>
@@ -303,14 +313,15 @@
             <div class="ephemeral-text" id="statusText"></div>
         </div>
 
+        <div class="caption-bar" id="captionBar">Your words will appear here...</div>
+
         <div class="log-wrapper">
             <div class="conversation-log" id="conversationLog"></div>
             <div class="empty-hint" id="emptyHint">
                 <div class="tap-hint">Tap to speak</div>
-                <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
+                <div class="example-hint" id="exampleText">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
             </div>
         </div>
-        <div class="transcript" id="transcript"></div>
     </div>
 
     <script>
@@ -342,7 +353,7 @@
         // --- DOM ---
         const micBtn = document.getElementById('micBtn');
         const statusText = document.getElementById('statusText');
-        const transcriptEl = document.getElementById('transcript');
+        const captionBar = document.getElementById('captionBar');
         const logContainer = document.getElementById('conversationLog');
 
         // --- Conversation log ---
@@ -380,7 +391,87 @@
                 return html;
             }).join('');
             emptyHint.style.display = conversationLog.length ? 'none' : '';
+            if (conversationLog.length) stopExampleRotation();
             logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // --- Live captions (Web Speech API) ---
+        let recognition = null;
+        let recognitionActive = false;
+        const CAPTION_PLACEHOLDER = 'Your words will appear here...';
+
+        function startLiveCaptions() {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) return;
+            recognition = new SR();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+            recognition.onresult = function(event) {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    interim += event.results[i][0].transcript;
+                }
+                if (interim) {
+                    captionBar.textContent = interim;
+                    captionBar.classList.add('active');
+                }
+            };
+            recognition.onerror = function() {};
+            recognition.onend = function() {
+                recognitionActive = false;
+                if (recording) {
+                    try { recognition.start(); recognitionActive = true; } catch (e) {}
+                }
+            };
+            try { recognition.start(); recognitionActive = true; } catch (e) {}
+        }
+
+        function stopLiveCaptions() {
+            if (recognition && recognitionActive) {
+                try { recognition.stop(); } catch (e) {}
+                recognitionActive = false;
+            }
+        }
+
+        function resetCaption() {
+            captionBar.textContent = CAPTION_PLACEHOLDER;
+            captionBar.classList.remove('active');
+        }
+
+        // --- Rotating example suggestions ---
+        const EXAMPLES = [
+            'Ask Gustav if he wants to grab coffee tomorrow',
+            'Tell Mom I\'ll be home by 6',
+            'Ask Sarah if she\'s free this weekend',
+            'Remind Jake about the meeting at 3',
+            'Tell Alex I\'m running 10 minutes late',
+            'Ask Chris if he finished the report',
+            'Tell Emma happy birthday',
+            'Ask Dad if he needs anything from the store',
+        ];
+        let exampleIndex = 0;
+        let exampleInterval = null;
+
+        function startExampleRotation() {
+            var el = document.getElementById('exampleText');
+            if (!el) return;
+            exampleInterval = setInterval(function() {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-6px)';
+                setTimeout(function() {
+                    exampleIndex = (exampleIndex + 1) % EXAMPLES.length;
+                    el.textContent = 'Try: \u201C' + EXAMPLES[exampleIndex] + '\u201D';
+                    el.style.transform = 'translateY(6px)';
+                    void el.offsetHeight;
+                    el.style.opacity = '1';
+                    el.style.transform = 'translateY(0)';
+                }, 400);
+            }, 4000);
+        }
+
+        function stopExampleRotation() {
+            if (exampleInterval) { clearInterval(exampleInterval); exampleInterval = null; }
         }
 
         // --- Ephemeral status ---
@@ -538,15 +629,18 @@
             noSpeechTimeout = setTimeout(() => {
                 if (recording && !speechDetected) {
                     clearTimers();
+                    stopLiveCaptions();
                     recording = false;
                     cleanupAudio();
                     micBtn.className = 'mic-btn';
+                    resetCaption();
                     showStatus('No speech detected', 2000);
                 }
             }, NO_SPEECH_MS);
 
             micBtn.className = 'mic-btn recording';
-            transcriptEl.textContent = '';
+            resetCaption();
+            startLiveCaptions();
             showStatus('Listening...');
         }
 
@@ -597,6 +691,7 @@
 
         async function stopAndProcess() {
             recording = false;
+            stopLiveCaptions();
             const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
             cleanupAudio();
 
@@ -626,7 +721,8 @@
                 const data = await resp.json();
 
                 if (data.text) {
-                    transcriptEl.textContent = '\uD83C\uDFA4 ' + data.text;
+                    captionBar.textContent = data.text;
+                    captionBar.classList.add('active');
                     showStatus(data.text);
                     addLogEntry('user', data.text);
                     await sendCommand(data.text);
@@ -745,6 +841,7 @@
         }
 
         initReplies();
+        startExampleRotation();
 
         try {
             const pollBlob = new Blob([
