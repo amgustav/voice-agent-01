@@ -3,33 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#F5F6FA">
+    <meta name="theme-color" content="#e8edf6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Voice Agent">
+    <meta name="apple-mobile-web-app-title" content="Seio">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <title>Voice Agent</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <title>Seio</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-            background: #F5F6FA;
             color: #1a1a2e;
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             align-items: center;
+            background: #e8edf6;
+            background-image: url('/gradient.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* Subtle overlay to ensure readability */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: rgba(232, 237, 246, 0.35);
+            pointer-events: none;
+            z-index: 0;
         }
 
         .container {
+            position: relative;
+            z-index: 1;
             width: 100%;
             max-width: 480px;
-            padding: 2rem 1.5rem;
+            padding: 2.5rem 1.5rem 2rem;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -37,11 +54,11 @@
         }
 
         h1 {
-            font-size: 1.25rem;
-            font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
             color: #1a1a2e;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
+            letter-spacing: -0.02em;
         }
 
         /* Mic button */
@@ -49,30 +66,44 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 0.75rem;
-            margin: 1rem 0;
+            gap: 0.85rem;
+            margin: 0.5rem 0;
         }
 
         .mic-btn {
-            width: 96px;
-            height: 96px;
+            width: 112px;
+            height: 112px;
             border-radius: 50%;
-            border: 1px solid #e0e3eb;
-            background: #ffffff;
+            border: none;
+            background: linear-gradient(145deg, #ffffff, #f0f3fa);
             color: #7b8ab0;
-            font-size: 2.5rem;
+            font-size: 2.75rem;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.25s ease;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 2px 12px rgba(26, 26, 46, 0.06);
+            box-shadow:
+                0 4px 20px rgba(26, 26, 46, 0.08),
+                0 1px 3px rgba(26, 26, 46, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            -webkit-tap-highlight-color: transparent;
         }
 
         .mic-btn:hover {
-            border-color: #c8cde0;
-            background: #fbfbfe;
-            box-shadow: 0 4px 16px rgba(26, 26, 46, 0.1);
+            background: linear-gradient(145deg, #ffffff, #e8ecf6);
+            box-shadow:
+                0 6px 28px rgba(26, 26, 46, 0.12),
+                0 2px 6px rgba(26, 26, 46, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            transform: translateY(-1px);
+        }
+
+        .mic-btn:active {
+            transform: translateY(0);
+            box-shadow:
+                0 2px 12px rgba(26, 26, 46, 0.08),
+                0 1px 2px rgba(26, 26, 46, 0.04);
         }
 
         .mic-btn:disabled {
@@ -81,38 +112,45 @@
         }
 
         .mic-btn.recording {
-            border-color: #f5a0a0;
-            background: #fff5f5;
+            background: linear-gradient(145deg, #fff5f5, #fde8e8);
             color: #d95555;
-            animation: pulse 1.5s ease-in-out infinite;
+            box-shadow:
+                0 4px 24px rgba(217, 85, 85, 0.15),
+                0 0 0 4px rgba(217, 85, 85, 0.06);
+            animation: pulse 1.8s ease-in-out infinite;
         }
 
         .mic-btn.processing {
-            border-color: #e8c96e;
-            background: #fffdf5;
+            background: linear-gradient(145deg, #fffdf5, #fef6e0);
             color: #b8892e;
+            box-shadow:
+                0 4px 20px rgba(184, 137, 46, 0.1),
+                0 0 0 4px rgba(184, 137, 46, 0.05);
             cursor: wait;
         }
 
         .mic-btn.speaking {
-            border-color: #93b5e8;
-            background: #f5f8ff;
+            background: linear-gradient(145deg, #f5f8ff, #e4edfc);
             color: #5a8fd4;
-            animation: pulse-blue 1.5s ease-in-out infinite;
+            box-shadow:
+                0 4px 24px rgba(90, 143, 212, 0.15),
+                0 0 0 4px rgba(90, 143, 212, 0.06);
+            animation: pulse-blue 1.8s ease-in-out infinite;
         }
 
         @keyframes pulse {
-            0%, 100% { box-shadow: 0 2px 12px rgba(217, 85, 85, 0.1); }
-            50% { box-shadow: 0 0 0 16px rgba(217, 85, 85, 0); }
+            0%, 100% { box-shadow: 0 4px 24px rgba(217, 85, 85, 0.15), 0 0 0 4px rgba(217, 85, 85, 0.06); }
+            50% { box-shadow: 0 4px 24px rgba(217, 85, 85, 0.15), 0 0 0 18px rgba(217, 85, 85, 0); }
         }
 
         @keyframes pulse-blue {
-            0%, 100% { box-shadow: 0 2px 12px rgba(90, 143, 212, 0.12); }
-            50% { box-shadow: 0 0 0 16px rgba(90, 143, 212, 0); }
+            0%, 100% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 4px rgba(90, 143, 212, 0.06); }
+            50% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 18px rgba(90, 143, 212, 0); }
         }
 
         .mic-label {
             font-size: 0.8rem;
+            font-weight: 500;
             color: #8b93a8;
         }
 
@@ -125,21 +163,24 @@
 
         .input-row input {
             flex: 1;
-            padding: 0.6rem 0.75rem;
-            background: #ffffff;
-            border: 1px solid #e0e3eb;
-            border-radius: 10px;
+            padding: 0.65rem 0.85rem;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
             color: #1a1a2e;
             font-size: 0.9rem;
             font-family: 'Inter', sans-serif;
             outline: none;
-            box-shadow: 0 1px 4px rgba(26, 26, 46, 0.04);
-            transition: border-color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 8px rgba(26, 26, 46, 0.04);
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
         }
 
         .input-row input:focus {
-            border-color: #93b5e8;
-            box-shadow: 0 1px 8px rgba(90, 143, 212, 0.1);
+            background: rgba(255, 255, 255, 0.9);
+            border-color: rgba(90, 143, 212, 0.4);
+            box-shadow: 0 2px 12px rgba(90, 143, 212, 0.1);
         }
 
         .input-row input::placeholder {
@@ -147,37 +188,41 @@
         }
 
         .input-row button {
-            padding: 0.6rem 1rem;
-            background: #ffffff;
-            border: 1px solid #e0e3eb;
-            border-radius: 10px;
+            padding: 0.65rem 1.1rem;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
             color: #5a6a8a;
             cursor: pointer;
             font-size: 0.85rem;
             font-family: 'Inter', sans-serif;
             font-weight: 500;
-            box-shadow: 0 1px 4px rgba(26, 26, 46, 0.04);
+            box-shadow: 0 2px 8px rgba(26, 26, 46, 0.04);
             transition: all 0.2s;
         }
 
         .input-row button:hover {
-            background: #f0f2f8;
-            border-color: #c8cde0;
+            background: rgba(255, 255, 255, 0.9);
             color: #1a1a2e;
         }
 
-        /* Status & Result */
+        /* Glassmorphism panels */
         .panel {
             width: 100%;
-            background: #ffffff;
-            border: 1px solid #e8eaf0;
-            border-radius: 12px;
-            padding: 1rem;
-            box-shadow: 0 1px 6px rgba(26, 26, 46, 0.04);
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 18px;
+            padding: 1.1rem 1.2rem;
+            box-shadow: 0 4px 20px rgba(26, 26, 46, 0.05);
         }
 
         .panel-header {
-            font-size: 0.7rem;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.75rem;
             font-weight: 600;
             color: #8b93a8;
             text-transform: uppercase;
@@ -196,8 +241,8 @@
 
         /* Replies */
         .reply-item {
-            padding: 0.6rem 0;
-            border-bottom: 1px solid #eef0f5;
+            padding: 0.65rem 0;
+            border-bottom: 1px solid rgba(26, 26, 46, 0.05);
             font-size: 0.85rem;
         }
 
@@ -210,19 +255,19 @@
 
         .reply-badge {
             display: inline-block;
-            padding: 0.1rem 0.4rem;
-            border-radius: 6px;
+            padding: 0.12rem 0.45rem;
+            border-radius: 8px;
             font-size: 0.7rem;
             font-weight: 600;
             margin-left: 0.4rem;
         }
 
-        .badge-yes { background: #e6f7ee; color: #2d8a56; }
-        .badge-no { background: #fde8e8; color: #c44040; }
-        .badge-reschedule { background: #fef6e0; color: #a67c1a; }
-        .badge-question { background: #e8f0fd; color: #3b73c4; }
-        .badge-counter { background: #f0e8fd; color: #6b4fae; }
-        .badge-other { background: #eef0f5; color: #6b7590; }
+        .badge-yes { background: rgba(45, 138, 86, 0.1); color: #2d8a56; }
+        .badge-no { background: rgba(196, 64, 64, 0.1); color: #c44040; }
+        .badge-reschedule { background: rgba(166, 124, 26, 0.1); color: #a67c1a; }
+        .badge-question { background: rgba(59, 115, 196, 0.1); color: #3b73c4; }
+        .badge-counter { background: rgba(107, 79, 174, 0.1); color: #6b4fae; }
+        .badge-other { background: rgba(107, 117, 144, 0.08); color: #6b7590; }
 
         .reply-msg {
             color: #7b8499;
@@ -240,7 +285,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>Voice Agent</h1>
+        <h1>Seio</h1>
 
         <div class="mic-area">
             <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
@@ -248,11 +293,12 @@
             </button>
             <span class="mic-label" id="micLabel">Tap to speak</span>
             <button id="retryBtn" class="hidden" onclick="retryRecording()" style="
-                margin-top:0.5rem; padding:0.4rem 1rem; background:#ffffff;
-                border:1px solid #f5a0a0; border-radius:10px; color:#d95555;
+                margin-top:0.5rem; padding:0.4rem 1rem;
+                background:rgba(255,255,255,0.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+                border:1px solid rgba(245,160,160,0.4); border-radius:12px; color:#d95555;
                 cursor:pointer; font-size:0.8rem; font-family:'Inter',sans-serif;
-                font-weight:500; box-shadow:0 1px 4px rgba(217,85,85,0.08);
-            ">Fel? Försök igen</button>
+                font-weight:500; box-shadow:0 2px 8px rgba(217,85,85,0.06);
+            ">Fel? Retry</button>
         </div>
 
         <div class="input-row">
@@ -276,10 +322,6 @@
             <div id="repliesBody">
                 <div class="empty-state">No replies yet</div>
             </div>
-        </div>
-
-        <div style="color:#b0b7c9; font-size:0.75rem; text-align:center; margin-top:0.5rem;">
-            Håll denna flik öppen för att höra svar
         </div>
     </div>
 
@@ -645,7 +687,7 @@
                 }
 
                 if (data.type === 'check_status') {
-                    setResult('Kollade status för ' + data.recipient, 'success');
+                    setResult('Kollade status for ' + data.recipient, 'success');
                 } else if (data.type === 'reply') {
                     setResult('Svar till ' + data.recipient + ': "' + data.message + '"', 'success');
                 } else if (data.type === 'exit') {

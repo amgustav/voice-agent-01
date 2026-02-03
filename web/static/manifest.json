@@ -1,11 +1,11 @@
 {
-  "name": "Voice Agent",
-  "short_name": "Voice",
+  "name": "Seio",
+  "short_name": "Seio",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5F6FA",
-  "theme_color": "#F5F6FA",
-  "description": "Voice-first AI assistant",
+  "background_color": "#e8edf6",
+  "theme_color": "#e8edf6",
+  "description": "Seio voice assistant",
   "icons": [
     {
       "src": "/icon-192.png",
