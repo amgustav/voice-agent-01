@@ -69,14 +69,16 @@ def speak_endpoint():
     if cleaned and cleaned[-1] not in '.!?':
         cleaned += '.'
 
+    voice_id = "ygiXC2Oa1BiHksD3WkJZ"
+    print(f"[speak] Speaking with voice_id: {voice_id}")
     audio = client.text_to_speech.convert(
-        voice_id="ygiXC2Oa1BiHksD3WkJZ",
+        voice_id=voice_id,
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
-            "stability": 0.7,
-            "similarity_boost": 0.5,
-            "style": 0.15,
+            "stability": 0.5,
+            "similarity_boost": 0.75,
+            "style": 0.3,
             "use_speaker_boost": True,
         },
     )

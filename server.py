@@ -106,8 +106,10 @@ def speak_endpoint():
     elif cleaned and cleaned[-1] == '.':
         cleaned = cleaned.rstrip('.') + '...'
 
+    voice_id = "ygiXC2Oa1BiHksD3WkJZ"
+    print(f"[speak] Speaking with voice_id: {voice_id}")
     audio = client.text_to_speech.convert(
-        voice_id="ygiXC2Oa1BiHksD3WkJZ",
+        voice_id=voice_id,
         text=cleaned,
         model_id="eleven_multilingual_v2",
         voice_settings={
@@ -221,13 +223,14 @@ def process_command():
         if not matched:
             return jsonify({"error": f"unknown contact: {name}"}), 400
 
-        unspoken = get_unspoken_replies()
-        contact_replies = [r for r in unspoken if r.get("recipient", "").lower() == matched.lower()]
+        all_replies = load_replies()
+        contact_replies = [r for r in all_replies if r.get("recipient", "").lower() == matched.lower()]
+        print(f"[CHECK_STATUS] Looking for replies from {matched}, found {len(contact_replies)} total replies")
 
         if contact_replies:
-            reply = contact_replies[-1]
-            speech = f"{matched} har svarat: {reply['message']}"
-            mark_reply_spoken(reply["id"])
+            latest = contact_replies[-1]
+            print(f"[CHECK_STATUS] Latest reply: '{latest['message']}' (spoken={latest.get('spoken')})")
+            speech = f"{matched} svarade: {latest['message']}"
         else:
             speech = f"{matched} har inte svarat än"
 

@@ -31,6 +31,7 @@ def speak(text):
     cleaned = expand_swedish_abbreviations(text.rstrip())
     if cleaned and cleaned[-1] not in '.!?':
         cleaned += '.'
+    print(f"[speak] Speaking with voice_id: {MATHIAS_VOICE_ID}")
     audio = client.text_to_speech.convert(
         voice_id=MATHIAS_VOICE_ID,
         text=cleaned,
