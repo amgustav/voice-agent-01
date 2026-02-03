@@ -3,20 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#F5F6FA">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Voice Agent">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <title>Voice Agent</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-            background: #0a0a0a;
-            color: #e0e0e0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: #F5F6FA;
+            color: #1a1a2e;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -35,8 +38,8 @@
 
         h1 {
             font-size: 1.25rem;
-            font-weight: 500;
-            color: #888;
+            font-weight: 600;
+            color: #1a1a2e;
             letter-spacing: 0.05em;
             text-transform: uppercase;
         }
@@ -54,20 +57,22 @@
             width: 96px;
             height: 96px;
             border-radius: 50%;
-            border: 2px solid #333;
-            background: #161616;
-            color: #888;
+            border: 1px solid #e0e3eb;
+            background: #ffffff;
+            color: #7b8ab0;
             font-size: 2.5rem;
             cursor: pointer;
             transition: all 0.2s;
             display: flex;
             align-items: center;
             justify-content: center;
+            box-shadow: 0 2px 12px rgba(26, 26, 46, 0.06);
         }
 
         .mic-btn:hover {
-            border-color: #555;
-            background: #1a1a1a;
+            border-color: #c8cde0;
+            background: #fbfbfe;
+            box-shadow: 0 4px 16px rgba(26, 26, 46, 0.1);
         }
 
         .mic-btn:disabled {
@@ -76,37 +81,39 @@
         }
 
         .mic-btn.recording {
-            border-color: #e53e3e;
-            background: #1a0a0a;
-            color: #e53e3e;
+            border-color: #f5a0a0;
+            background: #fff5f5;
+            color: #d95555;
             animation: pulse 1.5s ease-in-out infinite;
         }
 
         .mic-btn.processing {
-            border-color: #d69e2e;
-            color: #d69e2e;
+            border-color: #e8c96e;
+            background: #fffdf5;
+            color: #b8892e;
             cursor: wait;
         }
 
         .mic-btn.speaking {
-            border-color: #4299e1;
-            color: #4299e1;
+            border-color: #93b5e8;
+            background: #f5f8ff;
+            color: #5a8fd4;
             animation: pulse-blue 1.5s ease-in-out infinite;
         }
 
         @keyframes pulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.3); }
-            50% { box-shadow: 0 0 0 16px rgba(229, 62, 62, 0); }
+            0%, 100% { box-shadow: 0 2px 12px rgba(217, 85, 85, 0.1); }
+            50% { box-shadow: 0 0 0 16px rgba(217, 85, 85, 0); }
         }
 
         @keyframes pulse-blue {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(66, 153, 225, 0.3); }
-            50% { box-shadow: 0 0 0 16px rgba(66, 153, 225, 0); }
+            0%, 100% { box-shadow: 0 2px 12px rgba(90, 143, 212, 0.12); }
+            50% { box-shadow: 0 0 0 16px rgba(90, 143, 212, 0); }
         }
 
         .mic-label {
             font-size: 0.8rem;
-            color: #555;
+            color: #8b93a8;
         }
 
         /* Text input */
@@ -119,51 +126,60 @@
         .input-row input {
             flex: 1;
             padding: 0.6rem 0.75rem;
-            background: #161616;
-            border: 1px solid #2a2a2a;
-            border-radius: 6px;
-            color: #e0e0e0;
+            background: #ffffff;
+            border: 1px solid #e0e3eb;
+            border-radius: 10px;
+            color: #1a1a2e;
             font-size: 0.9rem;
+            font-family: 'Inter', sans-serif;
             outline: none;
+            box-shadow: 0 1px 4px rgba(26, 26, 46, 0.04);
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
 
         .input-row input:focus {
-            border-color: #444;
+            border-color: #93b5e8;
+            box-shadow: 0 1px 8px rgba(90, 143, 212, 0.1);
         }
 
         .input-row input::placeholder {
-            color: #444;
+            color: #b0b7c9;
         }
 
         .input-row button {
             padding: 0.6rem 1rem;
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 6px;
-            color: #aaa;
+            background: #ffffff;
+            border: 1px solid #e0e3eb;
+            border-radius: 10px;
+            color: #5a6a8a;
             cursor: pointer;
             font-size: 0.85rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            box-shadow: 0 1px 4px rgba(26, 26, 46, 0.04);
+            transition: all 0.2s;
         }
 
         .input-row button:hover {
-            background: #222;
-            border-color: #444;
-            color: #ddd;
+            background: #f0f2f8;
+            border-color: #c8cde0;
+            color: #1a1a2e;
         }
 
         /* Status & Result */
         .panel {
             width: 100%;
-            background: #111;
-            border: 1px solid #1e1e1e;
-            border-radius: 8px;
+            background: #ffffff;
+            border: 1px solid #e8eaf0;
+            border-radius: 12px;
             padding: 1rem;
+            box-shadow: 0 1px 6px rgba(26, 26, 46, 0.04);
         }
 
         .panel-header {
             font-size: 0.7rem;
             font-weight: 600;
-            color: #555;
+            color: #8b93a8;
             text-transform: uppercase;
             letter-spacing: 0.08em;
             margin-bottom: 0.5rem;
@@ -171,17 +187,17 @@
 
         .panel-body {
             font-size: 0.9rem;
-            color: #999;
+            color: #5a6a8a;
             line-height: 1.5;
         }
 
-        .panel-body.success { color: #68d391; }
-        .panel-body.error { color: #fc8181; }
+        .panel-body.success { color: #3a9e6e; }
+        .panel-body.error { color: #d95555; }
 
         /* Replies */
         .reply-item {
             padding: 0.6rem 0;
-            border-bottom: 1px solid #1a1a1a;
+            border-bottom: 1px solid #eef0f5;
             font-size: 0.85rem;
         }
 
@@ -189,32 +205,32 @@
 
         .reply-name {
             font-weight: 600;
-            color: #bbb;
+            color: #1a1a2e;
         }
 
         .reply-badge {
             display: inline-block;
             padding: 0.1rem 0.4rem;
-            border-radius: 3px;
+            border-radius: 6px;
             font-size: 0.7rem;
             font-weight: 600;
             margin-left: 0.4rem;
         }
 
-        .badge-yes { background: #22543d; color: #68d391; }
-        .badge-no { background: #742a2a; color: #fc8181; }
-        .badge-reschedule { background: #744210; color: #f6e05e; }
-        .badge-question { background: #2a4365; color: #90cdf4; }
-        .badge-counter { background: #44337a; color: #b794f4; }
-        .badge-other { background: #1a1a2e; color: #888; }
+        .badge-yes { background: #e6f7ee; color: #2d8a56; }
+        .badge-no { background: #fde8e8; color: #c44040; }
+        .badge-reschedule { background: #fef6e0; color: #a67c1a; }
+        .badge-question { background: #e8f0fd; color: #3b73c4; }
+        .badge-counter { background: #f0e8fd; color: #6b4fae; }
+        .badge-other { background: #eef0f5; color: #6b7590; }
 
         .reply-msg {
-            color: #666;
+            color: #7b8499;
             margin-top: 0.2rem;
         }
 
         .empty-state {
-            color: #333;
+            color: #b0b7c9;
             font-style: italic;
             font-size: 0.85rem;
         }
@@ -232,9 +248,10 @@
             </button>
             <span class="mic-label" id="micLabel">Tap to speak</span>
             <button id="retryBtn" class="hidden" onclick="retryRecording()" style="
-                margin-top:0.5rem; padding:0.4rem 1rem; background:#1a1a1a;
-                border:1px solid #333; border-radius:6px; color:#fc8181;
-                cursor:pointer; font-size:0.8rem;
+                margin-top:0.5rem; padding:0.4rem 1rem; background:#ffffff;
+                border:1px solid #f5a0a0; border-radius:10px; color:#d95555;
+                cursor:pointer; font-size:0.8rem; font-family:'Inter',sans-serif;
+                font-weight:500; box-shadow:0 1px 4px rgba(217,85,85,0.08);
             ">Fel? Försök igen</button>
         </div>
 
@@ -261,7 +278,7 @@
             </div>
         </div>
 
-        <div style="color:#444; font-size:0.75rem; text-align:center; margin-top:0.5rem;">
+        <div style="color:#b0b7c9; font-size:0.75rem; text-align:center; margin-top:0.5rem;">
             Håll denna flik öppen för att höra svar
         </div>
     </div>
