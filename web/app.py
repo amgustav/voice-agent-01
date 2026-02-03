@@ -8,7 +8,7 @@ from twilio.rest import Client
 
 from core.contacts import fuzzy_match_contact, load_json, resolve_recipients
 from core.intent import is_actionable, parse_intent, parse_reply_command
-from core.messaging import generate_message, generate_reply, save_context, send_sms
+from core.messaging import fix_time_format, generate_message, generate_reply, save_context, send_sms
 from core.replies import load_replies
 from core.transcription import transcribe_wav_bytes
 
@@ -100,6 +100,7 @@ def transcribe_audio():
     if not text:
         return jsonify({"error": "could not transcribe", "text": None}), 200
 
+    text = fix_time_format(text)
     return jsonify({"text": text})
 
 

@@ -25,10 +25,6 @@
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
             background: #fafafa;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
             -webkit-tap-highlight-color: transparent;
             user-select: none;
             -webkit-user-select: none;
@@ -49,21 +45,35 @@
             display: inline-block;
             margin-top: 16px;
             font-family: 'Inter', sans-serif;
-            font-size: 0.95rem;
+            font-size: 1.35rem;
             font-weight: 400;
             letter-spacing: 0.18em;
             text-transform: uppercase;
             color: #555;
         }
 
-        /* The interface */
-        .center {
-            position: relative;
-            z-index: 1;
+        /* Mic area — fixed position */
+        .mic-area {
+            position: fixed;
+            top: 35%;
+            left: 50%;
+            transform: translate(-50%, -50%);
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 0;
+            z-index: 1;
+        }
+
+        /* Log wrapper — fixed at bottom */
+        .log-wrapper {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 380px;
+            z-index: 1;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
         }
 
         .mic-btn {
@@ -206,17 +216,17 @@
             transition: opacity 1s ease, transform 1s ease;
         }
 
-        /* Conversation log — persistent, below mic */
+        /* Conversation log — fixed container with top fade */
         .conversation-log {
-            margin-top: 28px;
             width: 100%;
-            max-width: 380px;
-            max-height: 40vh;
+            max-height: 220px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
             gap: 4px;
             -webkit-overflow-scrolling: touch;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%);
+            mask-image: linear-gradient(to bottom, transparent 0%, black 20%);
         }
 
         .log-entry {
@@ -239,7 +249,7 @@
 
         /* Empty state hint */
         .empty-hint {
-            margin-top: 32px;
+            margin-top: 24px;
             text-align: center;
             color: #999;
         }
@@ -260,7 +270,7 @@
 <body>
     <div class="brand"><span>Seio</span></div>
 
-    <div class="center">
+    <div class="mic-area">
         <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -280,12 +290,14 @@
             <div class="ephemeral-text" id="statusText"></div>
         </div>
 
-        <div class="conversation-log" id="conversationLog"></div>
-
         <div class="empty-hint" id="emptyHint">
             <div class="tap-hint">Tap to speak</div>
             <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
         </div>
+    </div>
+
+    <div class="log-wrapper">
+        <div class="conversation-log" id="conversationLog"></div>
     </div>
 
     <script>

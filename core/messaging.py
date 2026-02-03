@@ -1,10 +1,16 @@
 import json
 import os
+import re
 from datetime import datetime, timedelta
 
 from core.intent import MODEL, strip_markdown_codeblock
 
 CONTEXT_FILE = "context.json"
+
+
+def fix_time_format(text):
+    """Convert dot-separated times (11.30) to colon format (11:30)."""
+    return re.sub(r'\b(\d{1,2})\.(\d{2})\b', r'\1:\2', text)
 
 
 def generate_message(client, voice_profile, intent):
@@ -42,12 +48,12 @@ def generate_message(client, voice_profile, intent):
             }
         ],
     )
-    return strip_markdown_codeblock(response.content[0].text)
+    return fix_time_format(strip_markdown_codeblock(response.content[0].text))
 
 
 def generate_reply(client, voice_profile, message_intent):
     """Pass through the user's message directly. No rewriting, no LLM."""
-    return message_intent.strip()
+    return fix_time_format(message_intent.strip())
 
 
 def send_sms(twilio_client, from_number, to_number, body):
