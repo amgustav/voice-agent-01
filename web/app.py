@@ -128,7 +128,7 @@ def process_command():
 
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_intent)
-        confirmation = f"Jag svarar {matched}: {reply_text}"
+        confirmation = f"Got it, I'll reply to {matched}."
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
@@ -144,15 +144,21 @@ def process_command():
 
     # Regular command
     try:
-        intent = parse_intent(claude, text)
+        intent = parse_intent(text, list(contacts.keys()))
     except Exception as e:
-        return jsonify({"error": f"failed to parse intent: {e}"}), 500
+        print(f"Intent parsing error: {e}")
+        return jsonify({"error": "Sorry, I didn't understand that. Try again."}), 400
 
-    resolved, unresolved = resolve_recipients(intent["recipients"], contacts)
+    # Handle singular/plural recipient
+    recipients = intent.get("recipients") or []
+    if not recipients and intent.get("recipient"):
+        recipients = [intent["recipient"]]
+
+    resolved, unresolved = resolve_recipients(recipients, contacts)
     if unresolved:
-        return jsonify({"error": f"unknown contacts: {', '.join(unresolved)}"}), 400
+        return jsonify({"error": f"I don't know {', '.join(unresolved)}"}), 400
 
-    intent["recipients"] = [resolved[r] for r in intent["recipients"]]
+    intent["recipients"] = [resolved[r] for r in recipients]
     message = generate_message(claude, voice_profile, intent)
 
     sent = []
@@ -169,12 +175,12 @@ def process_command():
 
     names = ", ".join(sent)
     if intent.get("event"):
-        confirmation = f"Jag frågar {names} om {intent['event']}"
+        confirmation = f"Got it, I'll ask {names} about {intent['event']}"
         if intent.get("time"):
-            confirmation += f" på {intent['time']}"
+            confirmation += f" {intent['time']}"
         confirmation += "."
     else:
-        confirmation = f"Jag skickar till {names}."
+        confirmation = f"Got it, sent to {names}."
 
     return jsonify({
         "status": "sent" if sent else "failed",

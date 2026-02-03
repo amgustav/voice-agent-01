@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 import anthropic
 from dotenv import load_dotenv
@@ -73,7 +74,20 @@ Examples:
     )
 
     raw = strip_markdown_codeblock(response.content[0].text)
+    # Extract just the JSON object — Claude may add extra text
+    start = raw.find('{')
+    end = raw.rfind('}')
+    if start != -1 and end != -1:
+        raw = raw[start:end + 1]
     return json.loads(raw)
+
+
+def parse_reply_command(text):
+    """Check if text is a direct reply command. Returns (name, message) or None."""
+    match = re.match(r'^(?:reply\s+to|svara)\s+(\w+)\s+(.+)$', text.strip(), re.IGNORECASE)
+    if match:
+        return match.group(1), match.group(2)
+    return None
 
 
 def is_actionable(text, contacts):
