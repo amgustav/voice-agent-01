@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1a1020">
+    <meta name="theme-color" content="#fafafa">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Seio">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icon-192.png">
@@ -24,11 +24,7 @@
 
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-            background: #0a0a0a;
-            background-image: url('/gradient.jpg');
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
+            background: #fafafa;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -36,16 +32,6 @@
             -webkit-tap-highlight-color: transparent;
             user-select: none;
             -webkit-user-select: none;
-        }
-
-        /* Subtle darkening veil so the mic glows */
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.15);
-            pointer-events: none;
-            z-index: 0;
         }
 
         /* Brand — barely there */
@@ -67,7 +53,7 @@
             font-weight: 400;
             letter-spacing: 0.18em;
             text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.3);
+            color: rgba(0, 0, 0, 0.25);
         }
 
         /* The interface */
@@ -86,7 +72,7 @@
             border-radius: 50%;
             border: 2.5px solid transparent;
             background:
-                radial-gradient(circle at 40% 35%, rgba(255,255,255,0.12), rgba(255,255,255,0.03) 70%) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(255,255,255,0.95), rgba(255,255,255,0.85) 70%) padding-box,
                 linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             cursor: pointer;
             display: flex;
@@ -126,7 +112,7 @@
         .mic-btn.recording {
             border-width: 3px;
             background:
-                radial-gradient(circle at 40% 35%, rgba(255,140,80,0.15), rgba(255,20,147,0.05) 70%) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(255,220,200,0.95), rgba(255,240,230,0.85) 70%) padding-box,
                 linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             animation: breathe 2s ease-in-out infinite;
         }
@@ -153,7 +139,7 @@
         /* Processing state — calm pulse */
         .mic-btn.processing {
             background:
-                radial-gradient(circle at 40% 35%, rgba(255,180,120,0.1), rgba(255,255,255,0.02) 70%) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(255,230,210,0.95), rgba(255,245,235,0.85) 70%) padding-box,
                 linear-gradient(135deg, #FF8C50, #FF1493) border-box;
             box-shadow:
                 0 0 60px rgba(255, 140, 80, 0.2),
@@ -168,7 +154,7 @@
         /* Speaking state — blue shift */
         .mic-btn.speaking {
             background:
-                radial-gradient(circle at 40% 35%, rgba(107,159,255,0.1), rgba(167,139,250,0.03) 70%) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(220,235,255,0.95), rgba(230,225,255,0.85) 70%) padding-box,
                 linear-gradient(135deg, #6B9FFF, #A78BFA) border-box;
             animation: breathe-blue 2s ease-in-out infinite;
         }
@@ -203,7 +189,7 @@
             font-size: 0.85rem;
             font-weight: 300;
             letter-spacing: 0.02em;
-            color: rgba(255, 255, 255, 0.6);
+            color: rgba(0, 0, 0, 0.45);
             opacity: 0;
             transform: translateY(6px);
             transition: opacity 0.5s ease, transform 0.5s ease;
@@ -229,8 +215,8 @@
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
                     <linearGradient id="micGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="rgba(255,255,255,0.8)"/>
-                        <stop offset="100%" stop-color="rgba(255,255,255,0.45)"/>
+                        <stop offset="0%" stop-color="rgba(0,0,0,0.35)"/>
+                        <stop offset="100%" stop-color="rgba(0,0,0,0.18)"/>
                     </linearGradient>
                 </defs>
                 <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="1.5" fill="none"/>
