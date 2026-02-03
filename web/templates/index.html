@@ -648,17 +648,8 @@
                 }
 
                 if (data.confirmation) {
-                    // Show who it was sent to, then speak
-                    if (data.type === 'reply') {
-                        showStatus('Sent to ' + data.recipient);
-                    } else if (data.sent_to && data.sent_to.length) {
-                        showStatus('Sent to ' + data.sent_to.join(', '));
-                    }
+                    showStatus(data.confirmation);
                     await speakText(data.confirmation);
-                }
-
-                if (data.speak_skickat) {
-                    await speakText('Sent');
                 }
 
                 hideStatus();

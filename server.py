@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import re
 
 import anthropic
@@ -26,6 +27,8 @@ from core.replies import (
 from core.transcription import transcribe_wav_bytes
 
 load_dotenv()
+
+CONFIRMATIONS = ["Got it", "Hear you", "Got you", "Understood", "On it", "Sure thing", "Alright"]
 
 
 def expand_abbreviations(text):
@@ -169,9 +172,16 @@ def process_command():
         if not matched:
             return jsonify({"error": f"unknown contact: {name}"}), 400
 
+        # Build confirmation from user's words BEFORE sending SMS
+        prefix = random.choice(CONFIRMATIONS)
+        lower_text = text.lower().strip().rstrip('.')
+        if lower_text.startswith(('reply ', 'tell ', 'send ')):
+            confirmation = f"{prefix}, I'll {lower_text}."
+        else:
+            confirmation = f"{prefix}, telling {matched}."
+
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_text)
-        confirmation = f"Sent to {matched}: {reply_text}"
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
@@ -181,7 +191,6 @@ def process_command():
                 "recipient": matched,
                 "message": reply_text,
                 "confirmation": confirmation,
-                "speak_skickat": True,
             })
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
@@ -195,13 +204,20 @@ def process_command():
         if not matched:
             return jsonify({"error": f"unknown contact: {name}"}), 400
 
+        # Build confirmation from user's words BEFORE sending SMS
+        prefix = random.choice(CONFIRMATIONS)
+        lower_text = text.lower().strip().rstrip('.')
+        if lower_text.startswith(('ask ', 'tell ', 'invite ', 'send ', 'check ')):
+            confirmation = f"{prefix}, I'll {lower_text}."
+        else:
+            confirmation = f"{prefix}, I'll ask {matched} about {intent.get('event', 'that')}."
+
         message = generate_message(claude, voice_profile, intent)
         phone = contacts[matched]
         try:
             send_sms(twilio, twilio_number, phone, message)
             save_context(matched, message, message_type="invite",
                          event=intent.get("event"), time=intent.get("time"))
-            confirmation = f"Sent to {matched}: {message}"
             return jsonify({
                 "status": "sent",
                 "type": "command",
@@ -211,7 +227,6 @@ def process_command():
                 "sent_to": [matched],
                 "errors": [],
                 "confirmation": confirmation,
-                "speak_skickat": True,
             })
         except Exception as e:
             return jsonify({"error": f"failed to send: {e}"}), 500
