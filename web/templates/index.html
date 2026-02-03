@@ -205,6 +205,34 @@
             transform: translateY(-4px);
             transition: opacity 1s ease, transform 1s ease;
         }
+
+        /* Conversation log — persistent, below mic */
+        .conversation-log {
+            margin-top: 28px;
+            width: 100%;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .log-entry {
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #333;
+            line-height: 1.55;
+            text-align: left;
+            padding: 2px 0;
+        }
+
+        .log-label {
+            font-weight: 500;
+        }
+
+        .log-arrow {
+            color: #999;
+            margin-right: 2px;
+        }
     </style>
 </head>
 <body>
@@ -229,6 +257,8 @@
         <div class="ephemeral">
             <div class="ephemeral-text" id="statusText"></div>
         </div>
+
+        <div class="conversation-log" id="conversationLog"></div>
     </div>
 
     <script>
@@ -260,6 +290,37 @@
         // --- DOM ---
         const micBtn = document.getElementById('micBtn');
         const statusText = document.getElementById('statusText');
+        const logContainer = document.getElementById('conversationLog');
+
+        // --- Conversation log ---
+        const conversationLog = [];
+        const MAX_LOG_ENTRIES = 5;
+
+        function addLogEntry(type, data) {
+            if (type === 'user') {
+                conversationLog.push({ type: 'user', text: data });
+            } else if (type === 'sent') {
+                conversationLog.push({ type: 'sent', recipient: data.recipient, message: data.message });
+            } else if (type === 'reply') {
+                conversationLog.push({ type: 'reply', name: data.name, message: data.message });
+            }
+            if (conversationLog.length > MAX_LOG_ENTRIES) {
+                conversationLog.shift();
+            }
+            renderLog();
+        }
+
+        function renderLog() {
+            logContainer.innerHTML = conversationLog.map(entry => {
+                if (entry.type === 'user') {
+                    return '<div class="log-entry"><span class="log-label">You:</span> "' + entry.text + '"</div>';
+                } else if (entry.type === 'sent') {
+                    return '<div class="log-entry"><span class="log-arrow">\u2192</span> Sent to ' + entry.recipient + ': "' + entry.message + '"</div>';
+                } else if (entry.type === 'reply') {
+                    return '<div class="log-entry"><span class="log-label">' + entry.name + ':</span> "' + entry.message + '"</div>';
+                }
+            }).join('');
+        }
 
         // --- Ephemeral status ---
         function showStatus(msg, duration) {
@@ -504,6 +565,7 @@
 
                 if (data.text) {
                     showStatus(data.text);
+                    addLogEntry('user', data.text);
                     await sendCommand(data.text);
                 } else {
                     showStatus('Could not transcribe', 3000);
@@ -529,6 +591,14 @@
                 if (data.error) {
                     showStatus(data.error, 3000);
                     return;
+                }
+
+                if (data.message) {
+                    if (data.type === 'reply') {
+                        addLogEntry('sent', { recipient: data.recipient, message: data.message });
+                    } else if (data.sent_to && data.sent_to.length) {
+                        addLogEntry('sent', { recipient: data.sent_to.join(', '), message: data.message });
+                    }
                 }
 
                 if (data.confirmation) {
@@ -592,6 +662,7 @@
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
                         spokenReplyIds.add(reply.id);
+                        addLogEntry('reply', { name: reply.recipient, message: (reply.message || '').trim() });
                         speakingReply = true;
                         const text = buildReplyText(reply);
                         // Show reply text while speaking
