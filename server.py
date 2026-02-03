@@ -31,11 +31,65 @@ load_dotenv()
 CONFIRMATIONS = ["Got it", "Hear you", "Got you", "Understood", "On it", "Sure thing", "Alright"]
 
 
+ABBREVIATIONS = {
+    "tmrw": "tomorrow",
+    "tmr": "tomorrow",
+    "2morrow": "tomorrow",
+    "u": "you",
+    "ur": "your",
+    "r": "are",
+    "rn": "right now",
+    "idk": "I don't know",
+    "lmk": "let me know",
+    "omw": "on my way",
+    "brb": "be right back",
+    "btw": "by the way",
+    "nvm": "never mind",
+    "pls": "please",
+    "plz": "please",
+    "thx": "thanks",
+    "ty": "thank you",
+    "np": "no problem",
+    "k": "okay",
+    "kk": "okay",
+    "gonna": "going to",
+    "wanna": "want to",
+    "gotta": "got to",
+    "cya": "see you",
+    "hbu": "how about you",
+    "wbu": "what about you",
+    "imo": "in my opinion",
+    "tbh": "to be honest",
+    "ngl": "not gonna lie",
+    "fr": "for real",
+    "rly": "really",
+    "sry": "sorry",
+    "w/": "with",
+    "w/o": "without",
+    "bc": "because",
+    "cuz": "because",
+    "msg": "message",
+    "mins": "minutes",
+    "hrs": "hours",
+    "sec": "seconds",
+    "abt": "about",
+}
+
+
 def expand_abbreviations(text):
     text = re.sub(r'\be\.g\.', 'for example', text)
     text = re.sub(r'\bi\.e\.', 'that is', text)
     text = re.sub(r'\betc\.', 'etcetera', text)
-    return text
+    words = text.split()
+    expanded = []
+    for word in words:
+        clean = word.lower().strip(".,!?")
+        if clean in ABBREVIATIONS:
+            punct = word[len(clean):] if len(word) > len(clean) else ""
+            expanded.append(ABBREVIATIONS[clean] + punct)
+        else:
+            expanded.append(word)
+    return " ".join(expanded)
 
 
 app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
