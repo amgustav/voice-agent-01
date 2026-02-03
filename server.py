@@ -106,6 +106,7 @@ def speak_endpoint():
     elif cleaned and cleaned[-1] == '.':
         cleaned = cleaned.rstrip('.') + '...'
 
+    print(f"[speak] Text to speak: {text}")
     voice_id = "ygiXC2Oa1BiHksD3WkJZ"
     print(f"[speak] Speaking with voice_id: {voice_id}")
     audio = client.text_to_speech.convert(
