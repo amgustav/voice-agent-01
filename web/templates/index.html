@@ -211,9 +211,12 @@
             margin-top: 28px;
             width: 100%;
             max-width: 380px;
+            max-height: 40vh;
+            overflow-y: auto;
             display: flex;
             flex-direction: column;
             gap: 4px;
+            -webkit-overflow-scrolling: touch;
         }
 
         .log-entry {
@@ -232,6 +235,25 @@
         .log-arrow {
             color: #999;
             margin-right: 2px;
+        }
+
+        /* Empty state hint */
+        .empty-hint {
+            margin-top: 32px;
+            text-align: center;
+            color: #999;
+        }
+
+        .empty-hint .tap-hint {
+            font-size: 0.85rem;
+            font-weight: 400;
+            margin-bottom: 10px;
+        }
+
+        .empty-hint .example-hint {
+            font-size: 0.75rem;
+            font-weight: 300;
+            line-height: 1.5;
         }
     </style>
 </head>
@@ -259,6 +281,11 @@
         </div>
 
         <div class="conversation-log" id="conversationLog"></div>
+
+        <div class="empty-hint" id="emptyHint">
+            <div class="tap-hint">Tap to speak</div>
+            <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
+        </div>
     </div>
 
     <script>
@@ -294,7 +321,8 @@
 
         // --- Conversation log ---
         const conversationLog = [];
-        const MAX_LOG_ENTRIES = 5;
+        const MAX_LOG_ENTRIES = 20;
+        const emptyHint = document.getElementById('emptyHint');
 
         function addLogEntry(type, data) {
             if (type === 'user') {
@@ -320,6 +348,8 @@
                     return '<div class="log-entry"><span class="log-label">' + entry.name + ':</span> "' + entry.message + '"</div>';
                 }
             }).join('');
+            emptyHint.style.display = conversationLog.length ? 'none' : '';
+            logContainer.scrollTop = logContainer.scrollHeight;
         }
 
         // --- Ephemeral status ---
