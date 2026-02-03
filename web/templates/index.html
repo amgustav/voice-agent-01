@@ -2,362 +2,246 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#e8edf6">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1020">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Seio">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
     <title>Seio</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-            color: #1a1a2e;
-            min-height: 100vh;
-            min-height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: #e8edf6;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background: #0a0a0a;
             background-image: url('/gradient.jpg');
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
         }
 
-        /* Lighter overlay so orange-pink accents pop */
+        /* Subtle darkening veil so the mic glows */
         body::before {
             content: '';
             position: fixed;
             inset: 0;
-            background: rgba(240, 243, 250, 0.45);
+            background: rgba(0, 0, 0, 0.15);
             pointer-events: none;
             z-index: 0;
         }
 
-        .container {
+        /* Brand — barely there */
+        .brand {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding-top: env(safe-area-inset-top, 20px);
+            text-align: center;
+            z-index: 2;
+        }
+
+        .brand span {
+            display: inline-block;
+            margin-top: 16px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 400;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* The interface */
+        .center {
             position: relative;
             z-index: 1;
-            width: 100%;
-            max-width: 480px;
-            padding: 2.5rem 1.5rem 2rem;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 1.5rem;
-        }
-
-        h1 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 2rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            background: linear-gradient(135deg, #FF6B35, #FF1493);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        /* Mic button */
-        .mic-area {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.85rem;
-            margin: 0.5rem 0;
+            gap: 0;
         }
 
         .mic-btn {
-            width: 112px;
-            height: 112px;
+            width: 180px;
+            height: 180px;
             border-radius: 50%;
-            border: 3px solid transparent;
+            border: 2.5px solid transparent;
             background:
-                linear-gradient(145deg, #ffffff, #f8f4f6) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(255,255,255,0.12), rgba(255,255,255,0.03) 70%) padding-box,
                 linear-gradient(135deg, #FF6B35, #FF1493) border-box;
-            color: #7b8ab0;
-            font-size: 2.75rem;
             cursor: pointer;
-            transition: all 0.25s ease;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
             box-shadow:
-                0 4px 24px rgba(255, 107, 53, 0.12),
-                0 2px 8px rgba(255, 20, 147, 0.08),
-                inset 0 1px 0 rgba(255, 255, 255, 0.8);
+                0 0 60px rgba(255, 107, 53, 0.15),
+                0 0 120px rgba(255, 20, 147, 0.08);
             -webkit-tap-highlight-color: transparent;
+            outline: none;
+            position: relative;
         }
 
         .mic-btn svg {
-            width: 44px;
-            height: 44px;
+            width: 56px;
+            height: 56px;
+            transition: all 0.3s ease;
         }
 
         .mic-btn:hover {
-            background:
-                linear-gradient(145deg, #ffffff, #f0ebee) padding-box,
-                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
+            transform: scale(1.04);
             box-shadow:
-                0 6px 32px rgba(255, 107, 53, 0.18),
-                0 3px 12px rgba(255, 20, 147, 0.12),
-                inset 0 1px 0 rgba(255, 255, 255, 0.9);
-            transform: translateY(-1px);
+                0 0 80px rgba(255, 107, 53, 0.22),
+                0 0 160px rgba(255, 20, 147, 0.12);
         }
 
         .mic-btn:active {
-            transform: translateY(0);
-            box-shadow:
-                0 2px 12px rgba(255, 107, 53, 0.1),
-                0 1px 4px rgba(255, 20, 147, 0.06);
+            transform: scale(0.97);
         }
 
         .mic-btn:disabled {
-            cursor: not-allowed;
-            opacity: 0.5;
+            cursor: default;
         }
 
+        /* Recording state — the mic breathes */
         .mic-btn.recording {
+            border-width: 3px;
             background:
-                linear-gradient(145deg, #fff5f0, #fde8e8) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(255,140,80,0.15), rgba(255,20,147,0.05) 70%) padding-box,
                 linear-gradient(135deg, #FF6B35, #FF1493) border-box;
-            box-shadow:
-                0 4px 24px rgba(255, 107, 53, 0.2),
-                0 0 0 6px rgba(255, 107, 53, 0.08);
-            animation: pulse 1.8s ease-in-out infinite;
+            animation: breathe 2s ease-in-out infinite;
         }
 
-        .mic-btn.recording svg .mic-stroke { stroke: #FF4500; }
+        .mic-btn.recording svg .mic-stroke {
+            stroke: #FF6B35;
+        }
 
+        @keyframes breathe {
+            0%, 100% {
+                box-shadow:
+                    0 0 60px rgba(255, 107, 53, 0.25),
+                    0 0 120px rgba(255, 20, 147, 0.12),
+                    0 0 0 0px rgba(255, 107, 53, 0.15);
+            }
+            50% {
+                box-shadow:
+                    0 0 80px rgba(255, 107, 53, 0.35),
+                    0 0 160px rgba(255, 20, 147, 0.18),
+                    0 0 0 24px rgba(255, 107, 53, 0);
+            }
+        }
+
+        /* Processing state — calm pulse */
         .mic-btn.processing {
             background:
-                linear-gradient(145deg, #fffaf5, #fef2e6) padding-box,
-                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
+                radial-gradient(circle at 40% 35%, rgba(255,180,120,0.1), rgba(255,255,255,0.02) 70%) padding-box,
+                linear-gradient(135deg, #FF8C50, #FF1493) border-box;
             box-shadow:
-                0 4px 20px rgba(255, 107, 53, 0.15),
-                0 0 0 6px rgba(255, 107, 53, 0.05);
-            cursor: wait;
+                0 0 60px rgba(255, 140, 80, 0.2),
+                0 0 120px rgba(255, 20, 147, 0.1);
+            cursor: default;
         }
 
-        .mic-btn.processing svg .mic-stroke { stroke: #e07b30; }
+        .mic-btn.processing svg .mic-stroke {
+            stroke: #e0854a;
+        }
 
+        /* Speaking state — blue shift */
         .mic-btn.speaking {
             background:
-                linear-gradient(145deg, #f5f8ff, #e4edfc) padding-box,
+                radial-gradient(circle at 40% 35%, rgba(107,159,255,0.1), rgba(167,139,250,0.03) 70%) padding-box,
                 linear-gradient(135deg, #6B9FFF, #A78BFA) border-box;
-            box-shadow:
-                0 4px 24px rgba(90, 143, 212, 0.15),
-                0 0 0 6px rgba(90, 143, 212, 0.06);
-            animation: pulse-blue 1.8s ease-in-out infinite;
+            animation: breathe-blue 2s ease-in-out infinite;
         }
 
-        .mic-btn.speaking svg .mic-stroke { stroke: #5a8fd4; }
-
-        @keyframes pulse {
-            0%, 100% { box-shadow: 0 4px 24px rgba(255, 107, 53, 0.2), 0 0 0 6px rgba(255, 107, 53, 0.08); }
-            50% { box-shadow: 0 4px 24px rgba(255, 107, 53, 0.2), 0 0 0 20px rgba(255, 20, 147, 0); }
+        .mic-btn.speaking svg .mic-stroke {
+            stroke: #7EB0FF;
         }
 
-        @keyframes pulse-blue {
-            0%, 100% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 6px rgba(90, 143, 212, 0.06); }
-            50% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 20px rgba(90, 143, 212, 0); }
+        @keyframes breathe-blue {
+            0%, 100% {
+                box-shadow:
+                    0 0 60px rgba(107, 159, 255, 0.2),
+                    0 0 120px rgba(167, 139, 250, 0.1),
+                    0 0 0 0px rgba(107, 159, 255, 0.12);
+            }
+            50% {
+                box-shadow:
+                    0 0 80px rgba(107, 159, 255, 0.3),
+                    0 0 160px rgba(167, 139, 250, 0.15),
+                    0 0 0 24px rgba(107, 159, 255, 0);
+            }
         }
 
-        .mic-label {
-            font-size: 0.8rem;
-            font-weight: 500;
-            color: #8b93a8;
+        /* Ephemeral text — appears and vanishes */
+        .ephemeral {
+            margin-top: 36px;
+            text-align: center;
+            min-height: 24px;
         }
 
-        /* Text input */
-        .input-row {
-            width: 100%;
-            display: flex;
-            gap: 0.5rem;
-        }
-
-        .input-row input {
-            flex: 1;
-            padding: 0.65rem 0.85rem;
-            background: rgba(255, 255, 255, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            border-radius: 14px;
-            color: #1a1a2e;
-            font-size: 0.9rem;
-            font-family: 'Inter', sans-serif;
-            outline: none;
-            box-shadow: 0 2px 8px rgba(26, 26, 46, 0.04);
-            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-        }
-
-        .input-row input:focus {
-            background: rgba(255, 255, 255, 0.9);
-            border-color: rgba(255, 107, 53, 0.4);
-            box-shadow: 0 2px 12px rgba(255, 107, 53, 0.1), 0 0 0 3px rgba(255, 20, 147, 0.06);
-        }
-
-        .input-row input::placeholder {
-            color: #b0b7c9;
-        }
-
-        .input-row button {
-            padding: 0.65rem 1.1rem;
-            background: linear-gradient(135deg, #FF6B35, #FF1493);
-            border: none;
-            border-radius: 14px;
-            color: #ffffff;
-            cursor: pointer;
+        .ephemeral-text {
             font-size: 0.85rem;
-            font-family: 'Inter', sans-serif;
-            font-weight: 600;
-            box-shadow: 0 3px 12px rgba(255, 107, 53, 0.2), 0 1px 4px rgba(255, 20, 147, 0.1);
-            transition: all 0.2s;
+            font-weight: 300;
+            letter-spacing: 0.02em;
+            color: rgba(255, 255, 255, 0.6);
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
         }
 
-        .input-row button:hover {
-            box-shadow: 0 5px 20px rgba(255, 107, 53, 0.3), 0 2px 8px rgba(255, 20, 147, 0.15);
-            transform: translateY(-1px);
-        }
-
-        .input-row button:active {
+        .ephemeral-text.visible {
+            opacity: 1;
             transform: translateY(0);
-            box-shadow: 0 2px 8px rgba(255, 107, 53, 0.15);
         }
 
-        /* Glassmorphism panels */
-        .panel {
-            width: 100%;
-            background: rgba(255, 255, 255, 0.55);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            border-radius: 18px;
-            padding: 1.1rem 1.2rem;
-            box-shadow: 0 4px 20px rgba(26, 26, 46, 0.05);
-            border-top: 2px solid rgba(255, 107, 53, 0.1);
+        .ephemeral-text.fading {
+            opacity: 0;
+            transform: translateY(-4px);
+            transition: opacity 1s ease, transform 1s ease;
         }
-
-        .panel-header {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: #8b93a8;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 0.5rem;
-        }
-
-        .panel-body {
-            font-size: 0.9rem;
-            color: #5a6a8a;
-            line-height: 1.5;
-        }
-
-        .panel-body.success { color: #3a9e6e; }
-        .panel-body.error { color: #d95555; }
-
-        /* Replies */
-        .reply-item {
-            padding: 0.65rem 0;
-            border-bottom: 1px solid rgba(255, 107, 53, 0.06);
-            font-size: 0.85rem;
-        }
-
-        .reply-item:last-child { border-bottom: none; }
-
-        .reply-name {
-            font-weight: 600;
-            color: #1a1a2e;
-        }
-
-        .reply-badge {
-            display: inline-block;
-            padding: 0.12rem 0.45rem;
-            border-radius: 8px;
-            font-size: 0.7rem;
-            font-weight: 600;
-            margin-left: 0.4rem;
-        }
-
-        .badge-yes { background: rgba(45, 138, 86, 0.1); color: #2d8a56; }
-        .badge-no { background: rgba(196, 64, 64, 0.1); color: #c44040; }
-        .badge-reschedule { background: rgba(166, 124, 26, 0.1); color: #a67c1a; }
-        .badge-question { background: rgba(59, 115, 196, 0.1); color: #3b73c4; }
-        .badge-counter { background: rgba(107, 79, 174, 0.1); color: #6b4fae; }
-        .badge-other { background: rgba(107, 117, 144, 0.08); color: #6b7590; }
-
-        .reply-msg {
-            color: #7b8499;
-            margin-top: 0.2rem;
-        }
-
-        .empty-state {
-            color: #b0b7c9;
-            font-style: italic;
-            font-size: 0.85rem;
-        }
-
-        .hidden { display: none; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Seio</h1>
+    <div class="brand"><span>Seio</span></div>
 
-        <div class="mic-area">
-            <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
-                <svg id="micIcon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                        <linearGradient id="micGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#FF6B35"/>
-                            <stop offset="100%" stop-color="#FF1493"/>
-                        </linearGradient>
-                    </defs>
-                    <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="1.8" fill="none"/>
-                    <path class="mic-stroke" d="M5 11a7 7 0 0 0 14 0" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
-                    <line class="mic-stroke" x1="12" y1="18" x2="12" y2="22" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round"/>
-                    <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
-            </button>
-            <span class="mic-label" id="micLabel">Tap to speak</span>
-            <button id="retryBtn" class="hidden" onclick="retryRecording()" style="
-                margin-top:0.5rem; padding:0.4rem 1rem;
-                background:rgba(255,255,255,0.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-                border:1px solid rgba(255,107,53,0.3); border-radius:12px; color:#FF6B35;
-                cursor:pointer; font-size:0.8rem; font-family:'Inter',sans-serif;
-                font-weight:500; box-shadow:0 2px 8px rgba(255,107,53,0.08);
-            ">Fel? Retry</button>
-        </div>
+    <div class="center">
+        <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="micGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="rgba(255,255,255,0.8)"/>
+                        <stop offset="100%" stop-color="rgba(255,255,255,0.45)"/>
+                    </linearGradient>
+                </defs>
+                <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="1.5" fill="none"/>
+                <path class="mic-stroke" d="M5 11a7 7 0 0 0 14 0" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+                <line class="mic-stroke" x1="12" y1="18" x2="12" y2="22" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round"/>
+                <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+        </button>
 
-        <div class="input-row">
-            <input type="text" id="textInput" placeholder="or type a command..."
-                   onkeydown="if(event.key==='Enter')sendText()">
-            <button onclick="sendText()">Send</button>
-        </div>
-
-        <div class="panel" id="statusPanel">
-            <div class="panel-header">Status</div>
-            <div class="panel-body" id="statusBody">Ready</div>
-        </div>
-
-        <div class="panel hidden" id="resultPanel">
-            <div class="panel-header">Result</div>
-            <div class="panel-body" id="resultBody"></div>
-        </div>
-
-        <div class="panel">
-            <div class="panel-header">Replies</div>
-            <div id="repliesBody">
-                <div class="empty-state">No replies yet</div>
-            </div>
+        <div class="ephemeral">
+            <div class="ephemeral-text" id="statusText"></div>
         </div>
     </div>
 
@@ -379,6 +263,7 @@
         let spokenReplyIds = new Set();
         let persistentAudio = null;
         let audioUnlocked = false;
+        let fadeTimer = null;
 
         // --- Config ---
         const SILENCE_THRESHOLD = 0.01;
@@ -388,20 +273,23 @@
 
         // --- DOM ---
         const micBtn = document.getElementById('micBtn');
-        const micLabel = document.getElementById('micLabel');
-        const statusBody = document.getElementById('statusBody');
-        const resultPanel = document.getElementById('resultPanel');
-        const resultBody = document.getElementById('resultBody');
+        const statusText = document.getElementById('statusText');
 
-        function setStatus(msg, cls) {
-            statusBody.textContent = msg;
-            statusBody.className = 'panel-body' + (cls ? ' ' + cls : '');
+        // --- Ephemeral status ---
+        function showStatus(msg, duration) {
+            if (fadeTimer) clearTimeout(fadeTimer);
+            statusText.textContent = msg;
+            statusText.className = 'ephemeral-text visible';
+            if (duration) {
+                fadeTimer = setTimeout(() => {
+                    statusText.className = 'ephemeral-text fading';
+                }, duration);
+            }
         }
 
-        function setResult(msg, cls) {
-            resultPanel.classList.remove('hidden');
-            resultBody.textContent = msg;
-            resultBody.className = 'panel-body' + (cls ? ' ' + cls : '');
+        function hideStatus() {
+            if (fadeTimer) clearTimeout(fadeTimer);
+            statusText.className = 'ephemeral-text fading';
         }
 
         // --- WAV encoding ---
@@ -436,20 +324,16 @@
             return new Blob([buf], { type: 'audio/wav' });
         }
 
-        // --- Audio unlock (must be called inside a user gesture handler) ---
+        // --- Audio unlock ---
         function unlockAudio() {
             if (audioUnlocked) return;
             persistentAudio = new Audio();
             persistentAudio.volume = 1.0;
-            // Play a tiny silent WAV to unlock audio on mobile browsers
             const silentWav = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
             persistentAudio.src = silentWav;
             persistentAudio.play().then(() => {
                 audioUnlocked = true;
-                console.log('Audio unlocked');
-            }).catch(e => {
-                console.warn('Audio unlock failed:', e);
-            });
+            }).catch(() => {});
         }
 
         // --- Voice output ---
@@ -457,7 +341,6 @@
             isSpeaking = true;
             micBtn.disabled = true;
             micBtn.className = 'mic-btn speaking';
-            micLabel.textContent = '';
             try {
                 const resp = await fetch('/speak', {
                     method: 'POST',
@@ -473,48 +356,27 @@
                     }
                     persistentAudio.src = url;
                     persistentAudio.volume = 1.0;
-                    // Wait for audio to fully load before playing
                     await new Promise(resolve => {
                         persistentAudio.oncanplaythrough = resolve;
                         persistentAudio.onerror = resolve;
                     });
-                    // Play and wait for ended event + 500ms buffer
-                    let playbackFailed = false;
-                    console.log('Audio playing...');
                     await new Promise(resolve => {
-                        persistentAudio.onended = () => {
-                            console.log('Audio finished');
-                            setTimeout(resolve, 500);
-                        };
-                        persistentAudio.onerror = (e) => {
-                            console.error('Audio playback error:', e);
-                            playbackFailed = true;
-                            resolve();
-                        };
-                        persistentAudio.play().catch(e => {
-                            console.error('Audio play() failed:', e);
-                            playbackFailed = true;
-                            resolve();
-                        });
+                        persistentAudio.onended = () => setTimeout(resolve, 500);
+                        persistentAudio.onerror = () => resolve();
+                        persistentAudio.play().catch(() => resolve());
                     });
                     URL.revokeObjectURL(url);
-                    // Fallback: show text on screen if audio failed
-                    if (playbackFailed) {
-                        setResult(text, 'success');
-                    }
                 }
             } catch (e) {
                 console.error('Speak error:', e);
-                // Fallback: show text on screen
-                setResult(text, 'success');
             }
             isSpeaking = false;
             micBtn.disabled = false;
             micBtn.className = 'mic-btn';
-            micLabel.textContent = 'Tap to speak';
+            hideStatus();
         }
 
-        // --- Recording with silence detection ---
+        // --- Recording ---
         function toggleRecording() {
             unlockAudio();
             if (isSpeaking) return;
@@ -527,11 +389,10 @@
         }
 
         async function startRecording() {
-            document.getElementById('retryBtn').classList.add('hidden');
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             } catch (e) {
-                setStatus('Microphone access denied', 'error');
+                showStatus('Mic access denied', 3000);
                 return;
             }
 
@@ -571,15 +432,13 @@
                     clearTimers();
                     recording = false;
                     cleanupAudio();
-                    setStatus('No speech detected', 'error');
                     micBtn.className = 'mic-btn';
-                    micLabel.textContent = 'Tap to speak';
+                    showStatus('No speech detected', 2000);
                 }
             }, NO_SPEECH_MS);
 
             micBtn.className = 'mic-btn recording';
-            micLabel.textContent = 'Listening...';
-            setStatus('Listening...');
+            showStatus('Listening...');
         }
 
         function checkSilence() {
@@ -633,15 +492,13 @@
             cleanupAudio();
 
             if (!audioChunks.length) {
-                setStatus('No audio recorded', 'error');
                 micBtn.className = 'mic-btn';
-                micLabel.textContent = 'Tap to speak';
+                showStatus('No audio', 2000);
                 return;
             }
 
             micBtn.className = 'mic-btn processing';
-            micLabel.textContent = 'Processing...';
-            setStatus('Transcribing...');
+            showStatus('Processing...');
 
             let length = audioChunks.reduce((a, c) => a + c.length, 0);
             let samples = new Float32Array(length);
@@ -660,48 +517,21 @@
                 const data = await resp.json();
 
                 if (data.text) {
-                    setStatus('Du sa: "' + data.text + '"');
-                    document.getElementById('textInput').value = data.text;
-                    // Only show retry if transcription looks suspicious
-                    const t = data.text.trim();
-                    if (t.length <= 2 || t === '...' || t === '.' || t === '…') {
-                        document.getElementById('retryBtn').classList.remove('hidden');
-                    }
+                    showStatus(data.text);
                     await sendCommand(data.text);
                 } else {
-                    setStatus('Kunde inte transkribera', 'error');
-                    document.getElementById('retryBtn').classList.remove('hidden');
+                    showStatus('Could not transcribe', 3000);
                 }
             } catch (e) {
-                setStatus('Transkribering misslyckades: ' + e.message, 'error');
-                document.getElementById('retryBtn').classList.remove('hidden');
+                showStatus('Error: ' + e.message, 3000);
             }
 
             micBtn.className = 'mic-btn';
-            micLabel.textContent = 'Tap to speak';
         }
 
-        function retryRecording() {
-            document.getElementById('retryBtn').classList.add('hidden');
-            document.getElementById('textInput').value = '';
-            setStatus('Ready');
-            resultPanel.classList.add('hidden');
-            startRecording();
-        }
-
-        // --- Text input ---
-        async function sendText() {
-            unlockAudio();
-            document.getElementById('retryBtn').classList.add('hidden');
-            const input = document.getElementById('textInput');
-            const text = input.value.trim();
-            if (!text) return;
-            await sendCommand(text);
-        }
-
-        // --- Command processing with voice confirmation ---
+        // --- Command processing ---
         async function sendCommand(text) {
-            setStatus('Processing command...');
+            showStatus('Sending...');
             try {
                 const resp = await fetch('/command', {
                     method: 'POST',
@@ -711,55 +541,38 @@
                 const data = await resp.json();
 
                 if (data.error) {
-                    setResult(data.error, 'error');
-                    setStatus('Failed', 'error');
-                    document.getElementById('retryBtn').classList.remove('hidden');
+                    showStatus(data.error, 3000);
                     return;
                 }
 
                 if (data.confirmation) {
-                    setStatus('Speaking...');
+                    // Show who it was sent to, then speak
+                    if (data.type === 'reply') {
+                        showStatus('Sent to ' + data.recipient);
+                    } else if (data.sent_to && data.sent_to.length) {
+                        showStatus('Sent to ' + data.sent_to.join(', '));
+                    }
                     await speakText(data.confirmation);
-                }
-
-                if (data.type === 'check_status') {
-                    setResult('Kollade status for ' + data.recipient, 'success');
-                } else if (data.type === 'reply') {
-                    setResult('Svar till ' + data.recipient + ': "' + data.message + '"', 'success');
-                } else if (data.type === 'exit') {
-                    // no result to show
-                } else {
-                    const recipients = (data.sent_to || []).join(', ');
-                    setResult('Skickat till ' + recipients + ': "' + data.message + '"', 'success');
                 }
 
                 if (data.speak_skickat) {
                     await speakText('Skickat');
                 }
-                setStatus('Done', 'success');
-                document.getElementById('retryBtn').classList.add('hidden');
+
+                hideStatus();
             } catch (e) {
-                setResult('Request failed: ' + e.message, 'error');
-                setStatus('Error', 'error');
-                document.getElementById('retryBtn').classList.remove('hidden');
+                showStatus('Failed', 3000);
             }
         }
 
-        // --- Reply polling with voice ---
-        const BADGE_CLASS = {
-            'YES': 'badge-yes', 'NO': 'badge-no',
-            'RESCHEDULE': 'badge-reschedule', 'QUESTION': 'badge-question',
-            'COUNTER': 'badge-counter', 'OTHER': 'badge-other',
-        };
-
+        // --- Reply polling ---
         function buildReplyText(reply) {
             const name = reply.recipient || 'unknown';
             const interp = reply.interpretation;
             const detail = reply.detail;
             const msg = (reply.message || '').trim();
             if (interp === 'YES') {
-                // Include essence of the reply for richer speech
-                const flavor = msg.replace(/^(ja|japp|jepp|jo|yes|sure|okej|ok|absolut|visst|självklart)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
+                const flavor = msg.replace(/^(ja|japp|jepp|jo|yes|sure|okej|ok|absolut|visst|sj\u00e4lvklart)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
                 if (flavor) return name + ' sa ja, ' + flavor + '.';
                 if (detail) return name + ' sa ja, ' + detail.replace(/[.!? ]+$/, '') + '.';
                 return name + ' sa ja.';
@@ -771,55 +584,33 @@
                 const shortQuestions = {
                     'vart': 'vill veta var ni ska ses',
                     'var': 'vill veta var ni ska ses',
-                    'när': 'vill veta när',
-                    'vilken tid': 'frågar vilken tid det blir',
+                    'n\u00e4r': 'vill veta n\u00e4r',
+                    'vilken tid': 'fr\u00e5gar vilken tid det blir',
                 };
                 const cleaned = question.toLowerCase().replace(/[?.! ]+$/g, '').trim();
                 const extended = shortQuestions[cleaned];
                 if (extended) return name + ' ' + extended + '.';
-                return name + ' frågar ' + question.replace(/[.!? ]+$/, '') + '.';
+                return name + ' fr\u00e5gar ' + question.replace(/[.!? ]+$/, '') + '.';
             }
-            if (interp === 'COUNTER') return name + ' föreslår ' + (detail || msg).replace(/[.!? ]+$/, '') + ' istället.';
+            if (interp === 'COUNTER') return name + ' f\u00f6resl\u00e5r ' + (detail || msg).replace(/[.!? ]+$/, '') + ' ist\u00e4llet.';
             return name + ' svarade ' + msg.replace(/[.!? ]+$/, '') + '.';
-        }
-
-        function renderReplies(replies) {
-            const container = document.getElementById('repliesBody');
-            if (!replies.length) {
-                container.innerHTML = '<div class="empty-state">No replies yet</div>';
-                return;
-            }
-            const recent = replies.slice(-20).reverse();
-            container.innerHTML = recent.map(r => {
-                const cls = BADGE_CLASS[r.interpretation] || 'badge-other';
-                return '<div class="reply-item">'
-                    + '<span class="reply-name">' + esc(r.recipient) + '</span>'
-                    + '<span class="reply-badge ' + cls + '">' + esc(r.interpretation) + '</span>'
-                    + '<div class="reply-msg">' + esc(r.message) + '</div>'
-                    + '</div>';
-            }).join('');
         }
 
         async function loadReplies() {
             try {
                 const resp = await fetch('/replies');
                 const replies = await resp.json();
-                renderReplies(replies);
 
-                if (speakingReply || isSpeaking) {
-                    console.log('Skipping speech: speakingReply=' + speakingReply + ' isSpeaking=' + isSpeaking);
-                    return;
-                }
+                if (speakingReply || isSpeaking) return;
 
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
-                        console.log('New reply detected:', reply.id, reply.recipient);
                         spokenReplyIds.add(reply.id);
                         speakingReply = true;
                         const text = buildReplyText(reply);
-                        console.log('Calling /speak with:', text);
+                        // Show reply text while speaking
+                        showStatus(reply.recipient + ': ' + (reply.message || '').trim());
                         await speakText(text);
-                        console.log('Audio finished for reply:', reply.id);
                         fetch('/mark-spoken', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -829,33 +620,21 @@
                 }
                 speakingReply = false;
             } catch (e) {
-                console.error('loadReplies error:', e);
                 speakingReply = false;
             }
         }
 
-        function esc(s) {
-            const d = document.createElement('div');
-            d.textContent = s || '';
-            return d.innerHTML;
-        }
-
         // --- Initialize ---
-        // Load existing replies silently (mark as seen, don't speak)
         async function initReplies() {
             try {
                 const resp = await fetch('/replies');
                 const replies = await resp.json();
                 replies.forEach(r => spokenReplyIds.add(r.id));
-                renderReplies(replies);
-            } catch (e) {
-                // silent
-            }
+            } catch (e) {}
         }
 
         initReplies();
 
-        // Use Web Worker for reliable background polling (mobile browsers throttle setInterval in background tabs)
         try {
             const pollBlob = new Blob([
                 'setInterval(function() { postMessage("poll"); }, 5000);'
@@ -863,16 +642,11 @@
             const pollWorker = new Worker(URL.createObjectURL(pollBlob));
             pollWorker.onmessage = function() { loadReplies(); };
         } catch (e) {
-            // Fallback to regular setInterval if Web Workers unavailable
             setInterval(loadReplies, 5000);
         }
 
-        // Also poll immediately on any visibility change (catch-up when switching apps)
-        document.addEventListener('visibilitychange', () => {
-            loadReplies();
-        });
+        document.addEventListener('visibilitychange', () => { loadReplies(); });
 
-        // Register service worker
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
