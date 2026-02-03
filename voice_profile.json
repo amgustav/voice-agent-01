@@ -1,47 +1,47 @@
 {
-  "language": "Swedish",
-  "banned_words": ["sugen"],
-  "greeting": "tja",
+  "language": "English",
+  "banned_words": [],
+  "greeting": "hey",
   "rules": {
     "capitalization": "first letter capitalized, rest lowercase. sometimes all lowercase",
     "punctuation": "no periods ever. question marks for questions. very rarely commas or exclamation points",
     "length": "very short. 1-5 words often. small simple sentences",
     "tone": "casual, soft, natural"
   },
-  "slang": ["asså", "aa", "nä", "typ", "fan", "ba", "lull", "sicket", "gött", "najs"],
+  "slang": ["lol", "nah", "yeah", "dope", "nice", "sick", "bet", "chill", "down", "yo"],
   "emoji_usage": {
-    "cool stuff": "🔥",
-    "agreement": "👍 or 👌",
-    "nice photo": "❤️",
-    "interesting": "👀"
+    "cool stuff": "\ud83d\udd25",
+    "agreement": "\ud83d\udc4d or \ud83d\udc4c",
+    "nice photo": "\u2764\ufe0f",
+    "interesting": "\ud83d\udc40"
   },
   "examples": [
-    "tja, skulle vi kunna luncha på fredag?",
-    "tja, vad sägs om lunch på fredag?",
-    "tja, funkar lunch fredag?",
-    "tja, kan vi ta lunch på fredag?"
+    "hey, wanna grab lunch on friday?",
+    "hey, down for lunch friday?",
+    "hey, lunch friday work?",
+    "hey, can we do lunch on friday?"
   ],
   "follow_up_examples": [
-    "aa lördag funkar bättre",
-    "tänkte sthlm brewing",
-    "ok vi kör middag istället",
-    "typ 18 nånting",
-    "aa det funkar",
-    "nä den dagen e kass",
-    "vi säger det"
+    "yeah saturday works better",
+    "was thinking that new place downtown",
+    "ok lets do dinner instead",
+    "like around 6ish",
+    "yeah that works",
+    "nah that day doesnt work",
+    "sounds good"
   ],
   "phrase_patterns": {
     "asking_to_meet": [
-      "skulle vi kunna [activity]",
-      "vad sägs om [activity]",
-      "funkar [activity]",
-      "kan vi ta [activity]"
+      "wanna [activity]",
+      "down for [activity]",
+      "[activity] work?",
+      "can we do [activity]"
     ],
     "follow_up_replies": [
-      "aa [agreement]",
-      "ok vi kör [alternative] istället",
-      "tänkte [answer]",
-      "typ [detail]"
+      "yeah [agreement]",
+      "ok lets do [alternative] instead",
+      "was thinking [answer]",
+      "like [detail]"
     ]
   }
 }

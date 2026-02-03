@@ -9,8 +9,8 @@ from core.contacts import fuzzy_match_contact
 load_dotenv()
 
 MODEL = "claude-sonnet-4-20250514"
-EXIT_WORDS = {"avsluta", "sluta", "stäng", "quit"}
-COMMAND_WORDS = {"fråga", "fraga", "svara", "svar", "avsluta", "sluta", "skicka", "meddela", "säg", "be", "kolla", "har"}
+EXIT_WORDS = {"quit", "exit", "stop", "close"}
+COMMAND_WORDS = {"ask", "tell", "reply", "send", "message", "check", "invite", "text", "quit", "exit", "stop"}
 
 claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
@@ -31,40 +31,39 @@ def parse_intent(text, contacts_list):
     """
     contacts_str = ", ".join(contacts_list)
 
-    prompt = f"""Du är en assistent som tolkar svenska röstkommandon för en social koordinerings-app.
+    prompt = f"""You are an assistant that interprets voice commands for a social coordination app.
 
-Användaren sa: "{text}"
+The user said: "{text}"
 
-Tillgängliga kontakter: {contacts_str}
+Available contacts: {contacts_str}
 
-Analysera vad användaren vill göra och svara i JSON-format:
+Analyze what the user wants to do and respond in JSON format:
 
 {{
     "intent_type": "INVITE" | "REPLY" | "CHECK_STATUS" | "EXIT" | "UNKNOWN",
-    "recipient": "kontaktnamn eller null",
-    "event": "aktivitet (lunch, kaffe, middag, fika, hänga, fest, etc) eller null",
-    "time": "tid (idag, imorgon, på fredag, ikväll, etc) eller null",
-    "message": "exakt meddelande att skicka för REPLY, eller null",
+    "recipient": "contact name or null",
+    "event": "activity (lunch, coffee, dinner, drinks, hangout, party, etc) or null",
+    "time": "time (today, tomorrow, on friday, tonight, etc) or null",
+    "message": "exact message to send for REPLY, or null",
     "confidence": "HIGH" | "MEDIUM" | "LOW"
 }}
 
-Regler:
-- "fråga X om Y" = INVITE
-- "säg till X om vi kan/om han vill/om hon kan" = INVITE (asking about activity)
-- "säg till X att [message]" = REPLY (send exact message)
-- "svara X [message]" = REPLY (send exact message)
-- "be X om Y" = INVITE
-- "kolla om X svarat" / "har X svarat" = CHECK_STATUS
-- "avsluta" / "stäng" / "sluta" = EXIT
+Rules:
+- "ask X about Y" = INVITE
+- "tell X if we can/if he wants/if she can" = INVITE (asking about activity)
+- "tell X that [message]" = REPLY (send exact message)
+- "reply to X [message]" = REPLY (send exact message)
+- "check if X replied" / "has X replied" = CHECK_STATUS
+- "quit" / "exit" / "stop" = EXIT
 
-För INVITE: förstå aktiviteten och tiden, generera inte meddelande.
-För REPLY: extrahera EXAKT vad användaren vill säga, ändra inte orden.
+For INVITE: understand the activity and time, do not generate a message.
+For REPLY: extract EXACTLY what the user wants to say, do not change the words.
 
-Exempel:
-- "säg till gustav om han kan ta kaffe imorgon" -> INVITE, event=kaffe, time=imorgon
-- "säg till gustav strålande vi ses" -> REPLY, message="strålande vi ses"
-- "svara anna det funkar perfekt" -> REPLY, message="det funkar perfekt"
-- "fråga erik om lunch på fredag" -> INVITE, event=lunch, time=fredag
+Examples:
+- "ask gustav if he wants to grab coffee tomorrow" -> INVITE, event=coffee, time=tomorrow
+- "tell gustav sounds great see you there" -> REPLY, message="sounds great see you there"
+- "reply to anna that works perfectly" -> REPLY, message="that works perfectly"
+- "ask erik about lunch on friday" -> INVITE, event=lunch, time=friday
 """
 
     response = claude.messages.create(

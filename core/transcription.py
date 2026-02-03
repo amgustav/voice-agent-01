@@ -9,9 +9,9 @@ from openai import OpenAI
 
 SAMPLE_RATE = 16000
 TRANSCRIBE_TIMEOUT = 10.0
-VALID_KEYWORDS = {"fråga", "fraga", "svara", "avsluta", "sluta", "quit", "skicka", "meddela"}
-BASE_PROMPT_WORDS = "fråga, svara, avsluta, luncha, middag, fredag, lördag, måndag, tisdag, onsdag, torsdag, imorgon"
-DEEPGRAM_KEYTERMS = ["Gustav", "fråga", "svara", "avsluta", "luncha", "fredag", "måndag", "imorgon"]
+VALID_KEYWORDS = {"ask", "tell", "reply", "send", "message", "check", "invite", "text", "quit", "exit", "stop"}
+BASE_PROMPT_WORDS = "ask, tell, reply, send, check, lunch, dinner, friday, saturday, monday, tuesday, wednesday, thursday, tomorrow"
+DEEPGRAM_KEYTERMS = ["Gustav", "ask", "tell", "reply", "send", "check", "lunch", "friday", "monday", "tomorrow"]
 
 
 def make_wav_bytes(audio):
@@ -35,10 +35,8 @@ def is_valid_transcription(text):
         if word in VALID_KEYWORDS:
             return True
     gibberish_markers = [
-        "amara.org", "undertexter", "undertextning", "prenumerera",
-        "gilla", "subscribe", "thank you", "watching", "video",
-        "like and share", "patreon",
-        "tack för att ni tittade", "musik", "\u266a",
+        "amara.org", "subtitles", "subscribe", "thank you for watching", "video",
+        "like and share", "patreon", "music", "\u266a",
     ]
     for marker in gibberish_markers:
         if marker in cleaned:
@@ -56,8 +54,8 @@ def _transcribe_whisper(wav_bytes, prompt):
     result = client.audio.transcriptions.create(
         model="whisper-1",
         file=buf,
-        language="sv",
-        prompt="This is Swedish only. Transcribe in Swedish. " + prompt,
+        language="en",
+        prompt="This is English only. Transcribe in English. " + prompt,
     )
     return result.text.strip()
 
@@ -71,7 +69,7 @@ def _transcribe_deepgram(wav_bytes):
         "https://api.deepgram.com/v1/listen",
         params={
             "model": "nova-3",
-            "language": "sv",
+            "language": "en",
             "keyterm": DEEPGRAM_KEYTERMS,
         },
         headers={

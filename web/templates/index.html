@@ -215,14 +215,14 @@
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
                     <linearGradient id="micGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stop-color="rgba(0,0,0,0.35)"/>
-                        <stop offset="100%" stop-color="rgba(0,0,0,0.18)"/>
+                        <stop offset="0%" stop-color="#FF6B35"/>
+                        <stop offset="100%" stop-color="#FF1493"/>
                     </linearGradient>
                 </defs>
-                <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="1.5" fill="none"/>
-                <path class="mic-stroke" d="M5 11a7 7 0 0 0 14 0" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-                <line class="mic-stroke" x1="12" y1="18" x2="12" y2="22" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round"/>
-                <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="1.5" stroke-linecap="round"/>
+                <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="2" fill="none"/>
+                <path class="mic-stroke" d="M5 11a7 7 0 0 0 14 0" stroke="url(#micGrad)" stroke-width="2" stroke-linecap="round" fill="none"/>
+                <line class="mic-stroke" x1="12" y1="18" x2="12" y2="22" stroke="url(#micGrad)" stroke-width="2" stroke-linecap="round"/>
+                <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="2" stroke-linecap="round"/>
             </svg>
         </button>
 
@@ -542,7 +542,7 @@
                 }
 
                 if (data.speak_skickat) {
-                    await speakText('Skickat');
+                    await speakText('Sent');
                 }
 
                 hideStatus();
@@ -558,28 +558,28 @@
             const detail = reply.detail;
             const msg = (reply.message || '').trim();
             if (interp === 'YES') {
-                const flavor = msg.replace(/^(ja|japp|jepp|jo|yes|sure|okej|ok|absolut|visst|sj\u00e4lvklart)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
-                if (flavor) return name + ' sa ja, ' + flavor + '.';
-                if (detail) return name + ' sa ja, ' + detail.replace(/[.!? ]+$/, '') + '.';
-                return name + ' sa ja.';
+                const flavor = msg.replace(/^(yes|yeah|yep|sure|ok|okay|absolutely|of course|definitely|sounds good|bet|down)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
+                if (flavor) return name + ' said yes, ' + flavor + '.';
+                if (detail) return name + ' said yes, ' + detail.replace(/[.!? ]+$/, '') + '.';
+                return name + ' said yes.';
             }
-            if (interp === 'NO') return name + ' kan inte.';
-            if (interp === 'RESCHEDULE') return name + ' vill byta till ' + (detail || 'en annan tid') + '.';
+            if (interp === 'NO') return name + " can't make it.";
+            if (interp === 'RESCHEDULE') return name + ' wants to reschedule to ' + (detail || 'a different time') + '.';
             if (interp === 'QUESTION') {
                 const question = detail || msg || '';
                 const shortQuestions = {
-                    'vart': 'vill veta var ni ska ses',
-                    'var': 'vill veta var ni ska ses',
-                    'n\u00e4r': 'vill veta n\u00e4r',
-                    'vilken tid': 'fr\u00e5gar vilken tid det blir',
+                    'where': 'wants to know the location',
+                    'when': 'wants to know when',
+                    'what time': 'is asking what time',
+                    'which restaurant': 'is asking which restaurant',
                 };
                 const cleaned = question.toLowerCase().replace(/[?.! ]+$/g, '').trim();
                 const extended = shortQuestions[cleaned];
                 if (extended) return name + ' ' + extended + '.';
-                return name + ' fr\u00e5gar ' + question.replace(/[.!? ]+$/, '') + '.';
+                return name + ' is asking ' + question.replace(/[.!? ]+$/, '') + '.';
             }
-            if (interp === 'COUNTER') return name + ' f\u00f6resl\u00e5r ' + (detail || msg).replace(/[.!? ]+$/, '') + ' ist\u00e4llet.';
-            return name + ' svarade ' + msg.replace(/[.!? ]+$/, '') + '.';
+            if (interp === 'COUNTER') return name + ' suggests ' + (detail || msg).replace(/[.!? ]+$/, '') + ' instead.';
+            return name + ' replied ' + msg.replace(/[.!? ]+$/, '') + '.';
         }
 
         async function loadReplies() {

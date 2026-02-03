@@ -28,16 +28,10 @@ from core.transcription import transcribe_wav_bytes
 load_dotenv()
 
 
-def expand_swedish_abbreviations(text):
-    text = text.replace('t.ex.', 'till exempel')
-    text = text.replace('osv.', 'och så vidare')
-    text = re.sub(r'\bkl\.', 'klockan ', text)
-    text = re.sub(r'\bkl ', 'klockan ', text)
-    text = re.sub(r'\bca\.', 'cirka ', text)
-    text = re.sub(r'\bca ', 'cirka ', text)
-    text = re.sub(r'\bmkt\b', 'mycket', text)
-    text = re.sub(r'\bngn\b', 'någon', text)
-    text = re.sub(r'\bngt\b', 'något', text)
+def expand_abbreviations(text):
+    text = re.sub(r'\be\.g\.', 'for example', text)
+    text = re.sub(r'\bi\.e\.', 'that is', text)
+    text = re.sub(r'\betc\.', 'etcetera', text)
     return text
 
 
@@ -105,7 +99,7 @@ def speak_endpoint():
 
     from elevenlabs.client import ElevenLabs
     client = ElevenLabs(api_key=api_key)
-    cleaned = expand_swedish_abbreviations(text.rstrip())
+    cleaned = expand_abbreviations(text.rstrip())
     if cleaned and cleaned[-1] not in '.!?':
         cleaned += '...'
     elif cleaned and cleaned[-1] == '.':
@@ -177,7 +171,7 @@ def process_command():
 
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_text)
-        confirmation = f"Jag svarar {matched}: {reply_text}"
+        confirmation = f"Sent to {matched}: {reply_text}"
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
@@ -207,7 +201,7 @@ def process_command():
             send_sms(twilio, twilio_number, phone, message)
             save_context(matched, message, message_type="invite",
                          event=intent.get("event"), time=intent.get("time"))
-            confirmation = f"Jag skickar till {matched}, {message}"
+            confirmation = f"Sent to {matched}: {message}"
             return jsonify({
                 "status": "sent",
                 "type": "command",
@@ -236,9 +230,9 @@ def process_command():
         if contact_replies:
             latest = contact_replies[-1]
             print(f"[CHECK_STATUS] Latest reply: '{latest['message']}' (spoken={latest.get('spoken')})")
-            speech = f"{matched} svarade: {latest['message']}"
+            speech = f"{matched} replied: {latest['message']}"
         else:
-            speech = f"{matched} har inte svarat än"
+            speech = f"{matched} hasn't replied yet"
 
         return jsonify({
             "status": "ok",
@@ -252,7 +246,7 @@ def process_command():
         return jsonify({
             "status": "ok",
             "type": "exit",
-            "confirmation": "Avslutar",
+            "confirmation": "Closing",
         })
 
     else:
@@ -343,31 +337,31 @@ def webhook():
     print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
 
     if classification == "YES":
-        notification = f"{display_name} sa ja"
+        notification = f"{display_name} said yes"
     elif classification == "NO":
-        notification = f"{display_name} kan inte"
+        notification = f"{display_name} can't make it"
     elif classification == "RESCHEDULE":
         new_time = detail if detail else body
-        notification = f"{display_name} vill byta till {new_time}"
+        notification = f"{display_name} wants to reschedule to {new_time}"
     elif classification == "QUESTION":
         question = detail if detail else body
         short_questions = {
-            "vart": "vill veta var ni ska ses",
-            "var": "vill veta var ni ska ses",
-            "när": "vill veta när",
-            "vilken tid": "frågar vilken tid det blir",
+            "where": "wants to know the location",
+            "when": "wants to know when",
+            "what time": "is asking what time",
+            "which restaurant": "is asking which restaurant",
         }
         cleaned = question.lower().strip("?.! ")
         extended = short_questions.get(cleaned)
         if extended:
             notification = f"{display_name} {extended}"
         else:
-            notification = f"{display_name} frågar {question}"
+            notification = f"{display_name} is asking {question}"
     elif classification == "COUNTER":
         proposal = detail if detail else body
-        notification = f"{display_name} föreslår {proposal} istället"
+        notification = f"{display_name} suggests {proposal} instead"
     else:
-        notification = f"{display_name} svarade: {body}"
+        notification = f"{display_name} replied: {body}"
 
     store_reply(display_name, body, classification, context, detail=detail)
 

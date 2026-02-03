@@ -25,7 +25,7 @@ def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, 
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
         print(f"Error: unknown contact: {name}")
-        speak(f"Känner inte till {name}")
+        speak(f"Don't know {name}")
         return
 
     name = matched
@@ -50,24 +50,24 @@ def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, 
             print(f"Context synced to server for {name}")
         except Exception as e:
             print(f"Context sync failed for {name}: {e}")
-        speak(f"Svar skickat till {name}")
+        speak(f"Reply sent to {name}")
     except Exception as e:
         print(f"Failed to send reply to {name} ({phone}): {e}")
-        speak(f"Kunde inte skicka till {name}")
+        speak(f"Could not send to {name}")
 
 
 def process_invite(claude, twilio, twilio_number, voice_profile, contacts, intent):
-    """Handle invite command: generate and send casual Swedish invite."""
+    """Handle invite command: generate and send casual English invite."""
     name = intent.get("recipient")
     if not name:
         print("Error: no recipient in intent")
-        speak("Förstod inte vem du menar")
+        speak("Didn't catch who you mean")
         return
 
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
         print(f"Error: unknown contact: {name}")
-        speak(f"Känner inte till {name}")
+        speak(f"Don't know {name}")
         return
 
     name = matched
@@ -97,10 +97,10 @@ def process_invite(claude, twilio, twilio_number, voice_profile, contacts, inten
             print(f"Context synced to server for {name}")
         except Exception as e:
             print(f"Context sync failed for {name}: {e}")
-        speak(f"Meddelande skickat till {name}")
+        speak(f"Sent to {name}: {message}")
     except Exception as e:
         print(f"Failed to send to {name} ({phone}): {e}")
-        speak(f"Kunde inte skicka till {name}")
+        speak(f"Could not send to {name}")
 
 
 def handle_intent(claude, twilio, twilio_number, voice_profile, contacts, text):
@@ -115,16 +115,16 @@ def handle_intent(claude, twilio, twilio_number, voice_profile, contacts, text):
         name = intent.get("recipient")
         message = intent.get("message")
         if not name or not message:
-            speak("Förstod inte, försök igen")
+            speak("Didn't catch that, try again")
             return None
         process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, message)
     elif intent_type == "INVITE":
         process_invite(claude, twilio, twilio_number, voice_profile, contacts, intent)
     elif intent_type == "CHECK_STATUS":
         name = intent.get("recipient", "")
-        speak(f"Kollar om {name} har svarat")
+        speak(f"Checking if {name} has replied")
     else:
-        speak("Förstod inte, försök igen")
+        speak("Didn't catch that, try again")
 
     return intent_type
 
@@ -157,36 +157,36 @@ def main():
     if args.continuous:
         try:
             while True:
-                print("\nLyssnar...")
+                print("\nListening...")
                 try:
                     audio = record_audio()
                 except Exception as e:
                     print(f"Recording error: {e}")
                     continue
                 if audio is None:
-                    print("Ingen röst upptäckt, lyssnar igen...")
+                    print("No speech detected, listening again...")
                     continue
 
                 text = transcribe(audio, contacts)
                 if text is None:
-                    speak("Förstod inte, säg igen")
+                    speak("Didn't catch that, say again")
                     continue
 
                 print(f"You said: \"{text}\"")
 
                 if is_exit_command(text):
-                    print("Avslutar.")
+                    print("Exiting.")
                     break
 
                 if not is_actionable(text, contacts):
                     print(f"No valid command or contact found in: \"{text}\"")
-                    speak("Förstod inte, försök igen")
+                    speak("Didn't catch that, try again")
                     continue
 
-                print("Bearbetar...")
+                print("Processing...")
                 result = handle_intent(claude, twilio_client, twilio_number, voice_profile, contacts, text)
                 if result == "EXIT":
-                    print("Avslutar.")
+                    print("Exiting.")
                     break
                 print("Done.")
         finally:
@@ -198,12 +198,12 @@ def main():
             print(f"Recording error: {e}")
             return
         if audio is None:
-            print("Ingen röst upptäckt.")
+            print("No speech detected.")
             return
 
         text = transcribe(audio, contacts)
         if text is None:
-            print("Kunde inte tolka inspelningen.")
+            print("Could not transcribe recording.")
             return
 
         print(f"You said: \"{text}\"")

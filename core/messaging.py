@@ -13,18 +13,18 @@ def generate_message(client, voice_profile, intent):
         model=MODEL,
         max_tokens=256,
         system=(
-            "You write SMS messages in Swedish matching a casual Swedish texting style. "
-            "Write like a 21-year-old Swedish guy texting his friends. "
-            "ALWAYS respond in Swedish. Follow these rules EXACTLY:\n"
+            "You write SMS messages in English matching a casual texting style. "
+            "Write like a 21-year-old guy texting his friends. "
+            "ALWAYS respond in English. Follow these rules EXACTLY:\n"
             f"Rules: {json.dumps(voice_profile['rules'])}\n"
             f"Slang to use naturally: {json.dumps(voice_profile['slang'])}\n"
             f"Example messages for tone reference: {json.dumps(voice_profile['examples'])}\n"
             f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
             f"Always start with this greeting: {voice_profile.get('greeting', '')}\n"
             f"Use these phrase patterns: {json.dumps(voice_profile.get('phrase_patterns', {}))}\n\n"
-            "IMPORTANT: Keep numeric time formats exactly as given (e.g. '7:30' stays '7:30', NOT 'sju trettio'). "
+            "IMPORTANT: Keep numeric time formats exactly as given (e.g. '7:30' stays '7:30'). "
             "Never spell out clock times as words.\n"
-            "Return ONLY the message text in Swedish. No quotes, no explanation."
+            "Return ONLY the message text in English. No quotes, no explanation."
         ),
         messages=[
             {

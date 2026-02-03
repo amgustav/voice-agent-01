@@ -24,7 +24,7 @@ def _reset_audio(aggressive=False):
     sd.stop()
     sd.default.reset()
     if aggressive:
-        print("Mikrofon problem - startar om...")
+        print("Mic issue - restarting...")
         time.sleep(2.0)
     else:
         time.sleep(0.5)
@@ -34,7 +34,7 @@ def _wait_for_speaker_lock():
     """Wait for speaker lock to be cleared before recording (max 10s)."""
     if not os.path.exists(SPEAK_LOCK_PATH):
         return
-    print("Väntar på att talaren ska bli klar...")
+    print("Waiting for speaker to finish...")
     for _ in range(100):
         if not os.path.exists(SPEAK_LOCK_PATH):
             return
@@ -51,7 +51,7 @@ def cleanup_audio():
         sd.stop()
     except Exception:
         pass
-    print("Mikrofon stängd.")
+    print("Mic closed.")
 
 
 def _record_audio_inner(stop_event):
@@ -131,7 +131,7 @@ def record_audio():
         _low_energy_count = 0
 
     if _timeout_count >= 2:
-        print("Startar om mikrofon...")
+        print("Restarting mic...")
         _reset_audio(aggressive=True)
         _timeout_count = 0
 
