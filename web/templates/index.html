@@ -52,28 +52,25 @@
             color: #555;
         }
 
-        /* Mic area — fixed position */
-        .mic-area {
+        /* Main container — fixed position, mic + log together */
+        .center {
             position: fixed;
-            top: 35%;
+            top: 28%;
             left: 50%;
-            transform: translate(-50%, -50%);
+            transform: translateX(-50%);
             display: flex;
             flex-direction: column;
             align-items: center;
             z-index: 1;
         }
 
-        /* Log wrapper — fixed at bottom */
+        /* Log wrapper — fixed height so mic never shifts */
         .log-wrapper {
-            position: fixed;
-            bottom: 40px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 90%;
+            margin-top: 24px;
+            width: 90vw;
             max-width: 380px;
-            z-index: 1;
-            padding-bottom: env(safe-area-inset-bottom, 0px);
+            height: 200px;
+            position: relative;
         }
 
         .mic-btn {
@@ -247,9 +244,12 @@
             margin-right: 2px;
         }
 
-        /* Empty state hint */
+        /* Empty state hint — absolutely positioned inside log-wrapper */
         .empty-hint {
-            margin-top: 24px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
             text-align: center;
             color: #999;
         }
@@ -270,7 +270,7 @@
 <body>
     <div class="brand"><span>Seio</span></div>
 
-    <div class="mic-area">
+    <div class="center">
         <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -290,14 +290,13 @@
             <div class="ephemeral-text" id="statusText"></div>
         </div>
 
-        <div class="empty-hint" id="emptyHint">
-            <div class="tap-hint">Tap to speak</div>
-            <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
+        <div class="log-wrapper">
+            <div class="conversation-log" id="conversationLog"></div>
+            <div class="empty-hint" id="emptyHint">
+                <div class="tap-hint">Tap to speak</div>
+                <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
+            </div>
         </div>
-    </div>
-
-    <div class="log-wrapper">
-        <div class="conversation-log" id="conversationLog"></div>
     </div>
 
     <script>

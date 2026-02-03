@@ -1,9 +1,9 @@
 {
   "gustav": {
-    "last_message": "stockholm brewing",
-    "message_type": "reply",
-    "event": null,
-    "time": null,
-    "sent_at": "2026-02-02T19:50:23.327143"
+    "last_message": "hey, coffee tomorrow?",
+    "message_type": "invite",
+    "event": "coffee",
+    "time": "tomorrow",
+    "sent_at": "2026-02-03T16:54:29.463171"
   }
 }
