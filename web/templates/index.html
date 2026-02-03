@@ -31,12 +31,12 @@
             background-attachment: fixed;
         }
 
-        /* Subtle overlay to ensure readability */
+        /* Lighter overlay so orange-pink accents pop */
         body::before {
             content: '';
             position: fixed;
             inset: 0;
-            background: rgba(232, 237, 246, 0.35);
+            background: rgba(240, 243, 250, 0.45);
             pointer-events: none;
             z-index: 0;
         }
@@ -57,8 +57,11 @@
             font-family: 'Space Grotesk', sans-serif;
             font-size: 2rem;
             font-weight: 700;
-            color: #1a1a2e;
             letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
 
         /* Mic button */
@@ -74,8 +77,10 @@
             width: 112px;
             height: 112px;
             border-radius: 50%;
-            border: none;
-            background: linear-gradient(145deg, #ffffff, #f0f3fa);
+            border: 3px solid transparent;
+            background:
+                linear-gradient(145deg, #ffffff, #f8f4f6) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             color: #7b8ab0;
             font-size: 2.75rem;
             cursor: pointer;
@@ -84,17 +89,24 @@
             align-items: center;
             justify-content: center;
             box-shadow:
-                0 4px 20px rgba(26, 26, 46, 0.08),
-                0 1px 3px rgba(26, 26, 46, 0.04),
+                0 4px 24px rgba(255, 107, 53, 0.12),
+                0 2px 8px rgba(255, 20, 147, 0.08),
                 inset 0 1px 0 rgba(255, 255, 255, 0.8);
             -webkit-tap-highlight-color: transparent;
         }
 
+        .mic-btn svg {
+            width: 44px;
+            height: 44px;
+        }
+
         .mic-btn:hover {
-            background: linear-gradient(145deg, #ffffff, #e8ecf6);
+            background:
+                linear-gradient(145deg, #ffffff, #f0ebee) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             box-shadow:
-                0 6px 28px rgba(26, 26, 46, 0.12),
-                0 2px 6px rgba(26, 26, 46, 0.06),
+                0 6px 32px rgba(255, 107, 53, 0.18),
+                0 3px 12px rgba(255, 20, 147, 0.12),
                 inset 0 1px 0 rgba(255, 255, 255, 0.9);
             transform: translateY(-1px);
         }
@@ -102,8 +114,8 @@
         .mic-btn:active {
             transform: translateY(0);
             box-shadow:
-                0 2px 12px rgba(26, 26, 46, 0.08),
-                0 1px 2px rgba(26, 26, 46, 0.04);
+                0 2px 12px rgba(255, 107, 53, 0.1),
+                0 1px 4px rgba(255, 20, 147, 0.06);
         }
 
         .mic-btn:disabled {
@@ -112,40 +124,49 @@
         }
 
         .mic-btn.recording {
-            background: linear-gradient(145deg, #fff5f5, #fde8e8);
-            color: #d95555;
+            background:
+                linear-gradient(145deg, #fff5f0, #fde8e8) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             box-shadow:
-                0 4px 24px rgba(217, 85, 85, 0.15),
-                0 0 0 4px rgba(217, 85, 85, 0.06);
+                0 4px 24px rgba(255, 107, 53, 0.2),
+                0 0 0 6px rgba(255, 107, 53, 0.08);
             animation: pulse 1.8s ease-in-out infinite;
         }
 
+        .mic-btn.recording svg .mic-stroke { stroke: #FF4500; }
+
         .mic-btn.processing {
-            background: linear-gradient(145deg, #fffdf5, #fef6e0);
-            color: #b8892e;
+            background:
+                linear-gradient(145deg, #fffaf5, #fef2e6) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
             box-shadow:
-                0 4px 20px rgba(184, 137, 46, 0.1),
-                0 0 0 4px rgba(184, 137, 46, 0.05);
+                0 4px 20px rgba(255, 107, 53, 0.15),
+                0 0 0 6px rgba(255, 107, 53, 0.05);
             cursor: wait;
         }
 
+        .mic-btn.processing svg .mic-stroke { stroke: #e07b30; }
+
         .mic-btn.speaking {
-            background: linear-gradient(145deg, #f5f8ff, #e4edfc);
-            color: #5a8fd4;
+            background:
+                linear-gradient(145deg, #f5f8ff, #e4edfc) padding-box,
+                linear-gradient(135deg, #6B9FFF, #A78BFA) border-box;
             box-shadow:
                 0 4px 24px rgba(90, 143, 212, 0.15),
-                0 0 0 4px rgba(90, 143, 212, 0.06);
+                0 0 0 6px rgba(90, 143, 212, 0.06);
             animation: pulse-blue 1.8s ease-in-out infinite;
         }
 
+        .mic-btn.speaking svg .mic-stroke { stroke: #5a8fd4; }
+
         @keyframes pulse {
-            0%, 100% { box-shadow: 0 4px 24px rgba(217, 85, 85, 0.15), 0 0 0 4px rgba(217, 85, 85, 0.06); }
-            50% { box-shadow: 0 4px 24px rgba(217, 85, 85, 0.15), 0 0 0 18px rgba(217, 85, 85, 0); }
+            0%, 100% { box-shadow: 0 4px 24px rgba(255, 107, 53, 0.2), 0 0 0 6px rgba(255, 107, 53, 0.08); }
+            50% { box-shadow: 0 4px 24px rgba(255, 107, 53, 0.2), 0 0 0 20px rgba(255, 20, 147, 0); }
         }
 
         @keyframes pulse-blue {
-            0%, 100% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 4px rgba(90, 143, 212, 0.06); }
-            50% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 18px rgba(90, 143, 212, 0); }
+            0%, 100% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 6px rgba(90, 143, 212, 0.06); }
+            50% { box-shadow: 0 4px 24px rgba(90, 143, 212, 0.15), 0 0 0 20px rgba(90, 143, 212, 0); }
         }
 
         .mic-label {
@@ -179,8 +200,8 @@
 
         .input-row input:focus {
             background: rgba(255, 255, 255, 0.9);
-            border-color: rgba(90, 143, 212, 0.4);
-            box-shadow: 0 2px 12px rgba(90, 143, 212, 0.1);
+            border-color: rgba(255, 107, 53, 0.4);
+            box-shadow: 0 2px 12px rgba(255, 107, 53, 0.1), 0 0 0 3px rgba(255, 20, 147, 0.06);
         }
 
         .input-row input::placeholder {
@@ -189,23 +210,26 @@
 
         .input-row button {
             padding: 0.65rem 1.1rem;
-            background: rgba(255, 255, 255, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.6);
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            border: none;
             border-radius: 14px;
-            color: #5a6a8a;
+            color: #ffffff;
             cursor: pointer;
             font-size: 0.85rem;
             font-family: 'Inter', sans-serif;
-            font-weight: 500;
-            box-shadow: 0 2px 8px rgba(26, 26, 46, 0.04);
+            font-weight: 600;
+            box-shadow: 0 3px 12px rgba(255, 107, 53, 0.2), 0 1px 4px rgba(255, 20, 147, 0.1);
             transition: all 0.2s;
         }
 
         .input-row button:hover {
-            background: rgba(255, 255, 255, 0.9);
-            color: #1a1a2e;
+            box-shadow: 0 5px 20px rgba(255, 107, 53, 0.3), 0 2px 8px rgba(255, 20, 147, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .input-row button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(255, 107, 53, 0.15);
         }
 
         /* Glassmorphism panels */
@@ -218,6 +242,7 @@
             border-radius: 18px;
             padding: 1.1rem 1.2rem;
             box-shadow: 0 4px 20px rgba(26, 26, 46, 0.05);
+            border-top: 2px solid rgba(255, 107, 53, 0.1);
         }
 
         .panel-header {
@@ -242,7 +267,7 @@
         /* Replies */
         .reply-item {
             padding: 0.65rem 0;
-            border-bottom: 1px solid rgba(26, 26, 46, 0.05);
+            border-bottom: 1px solid rgba(255, 107, 53, 0.06);
             font-size: 0.85rem;
         }
 
@@ -289,15 +314,26 @@
 
         <div class="mic-area">
             <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
-                <span id="micIcon">&#x1f3a4;</span>
+                <svg id="micIcon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="micGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#FF6B35"/>
+                            <stop offset="100%" stop-color="#FF1493"/>
+                        </linearGradient>
+                    </defs>
+                    <rect class="mic-stroke" x="9" y="2" width="6" height="12" rx="3" stroke="url(#micGrad)" stroke-width="1.8" fill="none"/>
+                    <path class="mic-stroke" d="M5 11a7 7 0 0 0 14 0" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                    <line class="mic-stroke" x1="12" y1="18" x2="12" y2="22" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round"/>
+                    <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
             </button>
             <span class="mic-label" id="micLabel">Tap to speak</span>
             <button id="retryBtn" class="hidden" onclick="retryRecording()" style="
                 margin-top:0.5rem; padding:0.4rem 1rem;
                 background:rgba(255,255,255,0.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-                border:1px solid rgba(245,160,160,0.4); border-radius:12px; color:#d95555;
+                border:1px solid rgba(255,107,53,0.3); border-radius:12px; color:#FF6B35;
                 cursor:pointer; font-size:0.8rem; font-family:'Inter',sans-serif;
-                font-weight:500; box-shadow:0 2px 8px rgba(217,85,85,0.06);
+                font-weight:500; box-shadow:0 2px 8px rgba(255,107,53,0.08);
             ">Fel? Retry</button>
         </div>
 
