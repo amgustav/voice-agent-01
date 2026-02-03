@@ -49,11 +49,11 @@
             display: inline-block;
             margin-top: 16px;
             font-family: 'Inter', sans-serif;
-            font-size: 0.8rem;
+            font-size: 0.95rem;
             font-weight: 400;
             letter-spacing: 0.18em;
             text-transform: uppercase;
-            color: rgba(0, 0, 0, 0.25);
+            color: #555;
         }
 
         /* The interface */
@@ -339,14 +339,19 @@
         }
 
         function renderLog() {
-            logContainer.innerHTML = conversationLog.map(entry => {
+            var total = conversationLog.length;
+            logContainer.innerHTML = conversationLog.map(function(entry, i) {
+                var age = total - 1 - i;
+                var color = age === 0 ? '#333' : age === 1 ? '#666' : age === 2 ? '#888' : '#aaa';
+                var html = '';
                 if (entry.type === 'user') {
-                    return '<div class="log-entry"><span class="log-label">You:</span> "' + entry.text + '"</div>';
+                    html = '<div class="log-entry" style="color:' + color + '"><span class="log-label">You:</span> "' + entry.text + '"</div>';
                 } else if (entry.type === 'sent') {
-                    return '<div class="log-entry"><span class="log-arrow">\u2192</span> Sent to ' + entry.recipient + ': "' + entry.message + '"</div>';
+                    html = '<div class="log-entry" style="color:' + color + '"><span class="log-arrow" style="color:' + color + '">\u2192</span> Sent to ' + entry.recipient + ': "' + entry.message + '"</div>';
                 } else if (entry.type === 'reply') {
-                    return '<div class="log-entry"><span class="log-label">' + entry.name + ':</span> "' + entry.message + '"</div>';
+                    html = '<div class="log-entry" style="color:' + color + '"><span class="log-label">' + entry.name + ':</span> "' + entry.message + '"</div>';
                 }
+                return html;
             }).join('');
             emptyHint.style.display = conversationLog.length ? 'none' : '';
             logContainer.scrollTop = logContainer.scrollHeight;

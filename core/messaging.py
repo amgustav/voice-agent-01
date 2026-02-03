@@ -22,8 +22,13 @@ def generate_message(client, voice_profile, intent):
             f"BANNED WORDS (never use these): {json.dumps(voice_profile.get('banned_words', []))}\n"
             f"Always start with this greeting: {voice_profile.get('greeting', '')}\n"
             f"Use these phrase patterns: {json.dumps(voice_profile.get('phrase_patterns', {}))}\n\n"
-            "IMPORTANT: Keep numeric time formats exactly as given (e.g. '7:30' stays '7:30'). "
-            "Never spell out clock times as words.\n"
+            "TIME FORMATTING: Always use colon for times (11:30, 7:00, 3:15). "
+            "NEVER use dots for time (not 11.30). Keep numeric time formats exactly as given. "
+            "Never spell out clock times as words.\n\n"
+            "ENERGY MATCHING: Match the energy of a real texting conversation. "
+            "If the context is exciting or fun, use exclamation marks and enthusiasm (e.g. 'see you!' not 'See you.'). "
+            "Mirror how real friends text — lowercase is fine, use ! for excitement, keep it natural. "
+            "Don't over-capitalize or end with stiff periods when the vibe is casual and upbeat.\n\n"
             "Return ONLY the message text in English. No quotes, no explanation."
         ),
         messages=[
