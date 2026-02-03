@@ -87,6 +87,11 @@ def service_worker():
     return send_from_directory("web/static", "sw.js", mimetype="application/javascript")
 
 
+@app.route("/gradient.jpg")
+def gradient():
+    return send_from_directory("web/static", "gradient.jpg", mimetype="image/jpeg")
+
+
 @app.route("/speak", methods=["POST"])
 def speak_endpoint():
     data = request.get_json()
