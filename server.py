@@ -28,7 +28,7 @@ from core.transcription import transcribe_wav_bytes
 
 load_dotenv()
 
-CONFIRMATIONS = ["Got it", "Hear you", "Got you", "Understood", "On it", "Sure thing", "Alright"]
+CONFIRMATIONS = ["Got it", "I hear you", "Got you", "Understood", "On it", "Sure thing", "Alright"]
 
 
 ABBREVIATIONS = {

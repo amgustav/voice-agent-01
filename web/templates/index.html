@@ -49,7 +49,7 @@
             display: inline-block;
             margin-top: 16px;
             font-family: 'Inter', sans-serif;
-            font-size: 1.35rem;
+            font-size: 1.7rem;
             font-weight: 400;
             letter-spacing: 0.18em;
             text-transform: uppercase;
@@ -265,6 +265,19 @@
             font-weight: 300;
             line-height: 1.5;
         }
+
+        /* Live transcript display */
+        .transcript {
+            margin-top: 12px;
+            width: 90vw;
+            max-width: 380px;
+            min-height: 20px;
+            font-size: 0.72rem;
+            font-weight: 300;
+            color: #888;
+            text-align: center;
+            line-height: 1.4;
+        }
     </style>
 </head>
 <body>
@@ -297,6 +310,7 @@
                 <div class="example-hint">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
             </div>
         </div>
+        <div class="transcript" id="transcript"></div>
     </div>
 
     <script>
@@ -328,6 +342,7 @@
         // --- DOM ---
         const micBtn = document.getElementById('micBtn');
         const statusText = document.getElementById('statusText');
+        const transcriptEl = document.getElementById('transcript');
         const logContainer = document.getElementById('conversationLog');
 
         // --- Conversation log ---
@@ -531,6 +546,7 @@
             }, NO_SPEECH_MS);
 
             micBtn.className = 'mic-btn recording';
+            transcriptEl.textContent = '';
             showStatus('Listening...');
         }
 
@@ -610,6 +626,7 @@
                 const data = await resp.json();
 
                 if (data.text) {
+                    transcriptEl.textContent = '\uD83C\uDFA4 ' + data.text;
                     showStatus(data.text);
                     addLogEntry('user', data.text);
                     await sendCommand(data.text);
