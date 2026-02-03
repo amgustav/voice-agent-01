@@ -128,7 +128,11 @@ def process_command():
 
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_intent)
-        confirmation = f"Got it, I'll reply to {matched}."
+        lower_text = text.lower().strip().rstrip('.')
+        if lower_text.startswith(('reply ', 'tell ', 'send ', 'svara ')):
+            confirmation = f"Got it, I'll {lower_text}."
+        else:
+            confirmation = f"Got it, I'll reply to {matched}."
         try:
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
@@ -174,7 +178,10 @@ def process_command():
             errors.append(f"{recipient}: {e}")
 
     names = ", ".join(sent)
-    if intent.get("event"):
+    lower_text = text.lower().strip().rstrip('.')
+    if lower_text.startswith(('ask ', 'tell ', 'invite ', 'send ', 'reply ', 'check ')):
+        confirmation = f"Got it, I'll {lower_text}."
+    elif intent.get("event"):
         confirmation = f"Got it, I'll ask {names} about {intent['event']}"
         if intent.get("time"):
             confirmation += f" {intent['time']}"
