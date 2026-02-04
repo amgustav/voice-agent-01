@@ -34,18 +34,20 @@
             -webkit-user-select: none;
         }
 
-        /* Brand — barely there */
-        .brand {
+        /* Header */
+        .header {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
-            padding-top: env(safe-area-inset-top, 20px);
-            text-align: center;
-            z-index: 2;
+            padding: env(safe-area-inset-top, 20px) 20px 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
         }
 
-        .brand span {
+        .header-logo {
             display: inline-block;
             margin-top: 16px;
             font-family: 'Inter', sans-serif;
@@ -54,23 +56,75 @@
             letter-spacing: 0.18em;
             text-transform: uppercase;
             color: #555;
-        }
-
-        .user-info {
-            margin-top: 4px;
-            font-size: 0.7rem;
-            font-weight: 300;
-            color: #bbb;
-        }
-
-        .user-info a {
-            color: #bbb;
             text-decoration: none;
-            margin-left: 6px;
         }
 
-        .user-info a:hover {
-            color: #888;
+        .profile-wrapper {
+            position: relative;
+            margin-top: 16px;
+        }
+
+        .profile-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            background:
+                linear-gradient(#fafafa, #fafafa) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
+            color: #555;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.15s ease;
+        }
+
+        .profile-btn:active { transform: scale(0.95); }
+
+        .profile-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+            min-width: 160px;
+            padding: 6px 0;
+            opacity: 0;
+            transform: translateY(-4px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 200;
+        }
+
+        .profile-dropdown.open {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .profile-dropdown a {
+            display: block;
+            padding: 10px 16px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #333;
+            text-decoration: none;
+            transition: background 0.15s ease;
+        }
+
+        .profile-dropdown a:hover { background: #f5f5f5; }
+
+        .menu-divider {
+            height: 1px;
+            background: #eee;
+            margin: 4px 0;
         }
 
         /* Main container — normal flow, centered by body flex */
@@ -308,9 +362,19 @@
     </style>
 </head>
 <body>
-    <div class="brand">
-        <span>Seio</span>
-        {% if user_name %}<div class="user-info">{{ user_name }} &middot; <a href="/logout">Log out</a></div>{% endif %}
+    <div class="header">
+        <a href="/app" class="header-logo">Seio</a>
+        {% if user_name %}
+        <div class="profile-wrapper">
+            <button class="profile-btn" id="profileBtn" onclick="toggleProfileMenu()">{{ user_name[0]|upper }}</button>
+            <div class="profile-dropdown" id="profileDropdown">
+                <a href="/profile">My Profile</a>
+                <a href="/contacts">My Contacts</a>
+                <div class="menu-divider"></div>
+                <a href="/logout">Log out</a>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <div class="center">
@@ -885,6 +949,17 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
+
+        function toggleProfileMenu() {
+            document.getElementById('profileDropdown').classList.toggle('open');
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.profile-wrapper')) {
+                var dd = document.getElementById('profileDropdown');
+                if (dd) dd.classList.remove('open');
+            }
+        });
     </script>
 </body>
 </html>

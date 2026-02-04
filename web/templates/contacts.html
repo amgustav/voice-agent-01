@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#fafafa">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <title>Contacts - Seio</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background: #fafafa;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .header {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            padding: env(safe-area-inset-top, 20px) 20px 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 100;
+            background: #fafafa;
+        }
+
+        .header-logo {
+            display: inline-block;
+            margin-top: 16px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.7rem;
+            font-weight: 400;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #555;
+            text-decoration: none;
+        }
+
+        .profile-wrapper {
+            position: relative;
+            margin-top: 16px;
+        }
+
+        .profile-btn {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            background:
+                linear-gradient(#fafafa, #fafafa) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
+            color: #555;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.15s ease;
+        }
+
+        .profile-btn:active { transform: scale(0.95); }
+
+        .profile-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+            min-width: 160px;
+            padding: 6px 0;
+            opacity: 0;
+            transform: translateY(-4px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 200;
+        }
+
+        .profile-dropdown.open {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .profile-dropdown a {
+            display: block;
+            padding: 10px 16px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #333;
+            text-decoration: none;
+            transition: background 0.15s ease;
+        }
+
+        .profile-dropdown a:hover { background: #f5f5f5; }
+
+        .menu-divider {
+            height: 1px;
+            background: #eee;
+            margin: 4px 0;
+        }
+
+        .content {
+            padding-top: calc(env(safe-area-inset-top, 20px) + 80px);
+            padding-bottom: 40px;
+            width: 90vw;
+            max-width: 380px;
+            margin: 0 auto;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #888;
+            text-decoration: none;
+            margin-bottom: 24px;
+            transition: color 0.2s ease;
+        }
+
+        .back-link:hover { color: #555; }
+        .back-link svg { width: 16px; height: 16px; }
+
+        .contacts-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .page-title {
+            font-size: 1.3rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .add-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+        }
+
+        .add-btn:hover { opacity: 0.9; }
+        .add-btn:active { transform: scale(0.97); }
+
+        .contact-form {
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-title {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 14px;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: #333;
+            background: #fff;
+            outline: none;
+            transition: border-color 0.2s ease;
+            margin-bottom: 10px;
+        }
+
+        .field-input:focus { border-color: #FF6B35; }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 4px;
+        }
+
+        .form-save {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+
+        .form-save:hover { opacity: 0.9; }
+        .form-save:disabled { opacity: 0.5; cursor: default; }
+
+        .form-cancel {
+            flex: 1;
+            padding: 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 10px;
+            background: white;
+            color: #888;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 400;
+            cursor: pointer;
+            transition: border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .form-cancel:hover { border-color: #bbb; color: #555; }
+
+        .form-error {
+            margin-top: 8px;
+            font-size: 0.78rem;
+            color: #e53e3e;
+            min-height: 18px;
+        }
+
+        .contact-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .contact-card {
+            background: white;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: box-shadow 0.2s ease;
+        }
+
+        .contact-card:hover {
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+
+        .contact-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .contact-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #333;
+            text-transform: capitalize;
+        }
+
+        .contact-phone {
+            font-size: 0.78rem;
+            font-weight: 300;
+            color: #999;
+            margin-top: 2px;
+        }
+
+        .contact-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+            margin-left: 12px;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            border: 1.5px solid #eee;
+            border-radius: 8px;
+            background: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 400;
+            cursor: pointer;
+            transition: border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .action-btn.edit {
+            color: #888;
+        }
+
+        .action-btn.edit:hover {
+            border-color: #FF6B35;
+            color: #FF6B35;
+        }
+
+        .action-btn.delete {
+            color: #ccc;
+        }
+
+        .action-btn.delete:hover {
+            border-color: #e53e3e;
+            color: #e53e3e;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 0;
+            color: #bbb;
+            font-size: 0.9rem;
+            font-weight: 300;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            animation: fadeInOverlay 0.15s ease;
+        }
+
+        @keyframes fadeInOverlay {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 28px 24px 20px;
+            width: 85vw;
+            max-width: 320px;
+            text-align: center;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.15);
+            animation: fadeIn 0.2s ease;
+        }
+
+        .modal p {
+            font-size: 0.95rem;
+            font-weight: 400;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-remove {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: #e53e3e;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+
+        .modal-remove:hover { opacity: 0.9; }
+
+        .modal-cancel {
+            flex: 1;
+            padding: 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 10px;
+            background: white;
+            color: #888;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 400;
+            cursor: pointer;
+            transition: border-color 0.2s ease;
+        }
+
+        .modal-cancel:hover { border-color: #bbb; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="/app" class="header-logo">Seio</a>
+        <div class="profile-wrapper">
+            <button class="profile-btn" id="profileBtn" onclick="toggleMenu()">{{ user_name[0]|upper }}</button>
+            <div class="profile-dropdown" id="profileDropdown">
+                <a href="/profile">My Profile</a>
+                <a href="/contacts">My Contacts</a>
+                <div class="menu-divider"></div>
+                <a href="/logout">Log out</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="content">
+        <a href="/app" class="back-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+        </a>
+
+        <div class="contacts-header">
+            <h1 class="page-title">My Contacts</h1>
+            <button class="add-btn" id="addBtn" onclick="showAddForm()">Add Contact</button>
+        </div>
+
+        <div id="contactForm" style="display:none"></div>
+        <div id="contactList" class="contact-list"></div>
+        <div id="emptyState" class="empty-state" style="display:none">No contacts yet</div>
+    </div>
+
+    <div id="deleteModal" style="display:none"></div>
+
+    <script>
+        var contacts = [];
+        var editingName = null;
+        var deletingName = null;
+
+        function toggleMenu() {
+            document.getElementById('profileDropdown').classList.toggle('open');
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.profile-wrapper')) {
+                document.getElementById('profileDropdown').classList.remove('open');
+            }
+        });
+
+        function formatPhone(phone) {
+            if (phone && phone.startsWith('+1') && phone.length === 12) {
+                return '+1 (' + phone.substring(2,5) + ') ' + phone.substring(5,8) + '-' + phone.substring(8);
+            }
+            return phone || '';
+        }
+
+        async function loadContacts() {
+            try {
+                var resp = await fetch('/api/contacts');
+                contacts = await resp.json();
+                renderContacts();
+            } catch(e) {
+                console.error('Failed to load contacts:', e);
+            }
+        }
+
+        function renderContacts() {
+            var list = document.getElementById('contactList');
+            var empty = document.getElementById('emptyState');
+
+            if (!contacts.length) {
+                list.innerHTML = '';
+                empty.style.display = '';
+                return;
+            }
+
+            empty.style.display = 'none';
+            list.innerHTML = contacts.map(function(c) {
+                return '<div class="contact-card">' +
+                    '<div class="contact-info">' +
+                        '<div class="contact-name">' + escapeHtml(c.name) + '</div>' +
+                        '<div class="contact-phone">' + formatPhone(c.phone) + '</div>' +
+                    '</div>' +
+                    '<div class="contact-actions">' +
+                        '<button class="action-btn edit" onclick="showEditForm(\'' + escapeAttr(c.name) + '\',\'' + escapeAttr(c.phone) + '\')">Edit</button>' +
+                        '<button class="action-btn delete" onclick="showDeleteModal(\'' + escapeAttr(c.name) + '\')">Delete</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function escapeHtml(s) {
+            var d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function escapeAttr(s) {
+            return s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        function showAddForm() {
+            editingName = null;
+            var el = document.getElementById('contactForm');
+            el.style.display = '';
+            el.innerHTML = '<div class="contact-form">' +
+                '<div class="form-title">Add Contact</div>' +
+                '<input type="text" class="field-input" id="formName" placeholder="Name" autocomplete="off">' +
+                '<input type="tel" class="field-input" id="formPhone" placeholder="Phone number" autocomplete="off">' +
+                '<div class="form-actions">' +
+                    '<button class="form-save" onclick="saveContact()">Save</button>' +
+                    '<button class="form-cancel" onclick="hideForm()">Cancel</button>' +
+                '</div>' +
+                '<div class="form-error" id="formError"></div>' +
+            '</div>';
+            document.getElementById('formName').focus();
+        }
+
+        function showEditForm(name, phone) {
+            editingName = name;
+            var el = document.getElementById('contactForm');
+            el.style.display = '';
+            el.innerHTML = '<div class="contact-form">' +
+                '<div class="form-title">Edit Contact</div>' +
+                '<input type="text" class="field-input" id="formName" placeholder="Name" value="' + escapeHtml(name) + '" autocomplete="off">' +
+                '<input type="tel" class="field-input" id="formPhone" placeholder="Phone number" value="' + escapeHtml(phone) + '" autocomplete="off">' +
+                '<div class="form-actions">' +
+                    '<button class="form-save" onclick="saveContact()">Save</button>' +
+                    '<button class="form-cancel" onclick="hideForm()">Cancel</button>' +
+                '</div>' +
+                '<div class="form-error" id="formError"></div>' +
+            '</div>';
+            document.getElementById('formName').focus();
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function hideForm() {
+            editingName = null;
+            document.getElementById('contactForm').style.display = 'none';
+            document.getElementById('contactForm').innerHTML = '';
+        }
+
+        async function saveContact() {
+            var name = document.getElementById('formName').value.trim();
+            var phone = document.getElementById('formPhone').value.trim();
+            var errorEl = document.getElementById('formError');
+
+            if (!name || !phone) {
+                errorEl.textContent = 'Name and phone are required';
+                return;
+            }
+
+            errorEl.textContent = '';
+            var saveBtn = document.querySelector('.form-save');
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            try {
+                if (editingName) {
+                    await fetch('/api/contacts/delete', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({name: editingName})
+                    });
+                }
+
+                var resp = await fetch('/api/contacts/add', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name: name, phone: phone})
+                });
+                var data = await resp.json();
+
+                if (data.error) {
+                    errorEl.textContent = data.error;
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save';
+                    return;
+                }
+
+                hideForm();
+                await loadContacts();
+            } catch(e) {
+                errorEl.textContent = 'Failed to save';
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+            }
+        }
+
+        function showDeleteModal(name) {
+            deletingName = name;
+            var el = document.getElementById('deleteModal');
+            el.style.display = '';
+            el.innerHTML = '<div class="modal-overlay" onclick="if(event.target===this)hideDeleteModal()">' +
+                '<div class="modal">' +
+                    '<p>Remove ' + escapeHtml(name) + '?</p>' +
+                    '<div class="modal-actions">' +
+                        '<button class="modal-remove" onclick="confirmDelete()">Remove</button>' +
+                        '<button class="modal-cancel" onclick="hideDeleteModal()">Cancel</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function hideDeleteModal() {
+            deletingName = null;
+            document.getElementById('deleteModal').style.display = 'none';
+            document.getElementById('deleteModal').innerHTML = '';
+        }
+
+        async function confirmDelete() {
+            if (!deletingName) return;
+            try {
+                var resp = await fetch('/api/contacts/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name: deletingName})
+                });
+                hideDeleteModal();
+                await loadContacts();
+            } catch(e) {
+                hideDeleteModal();
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                hideForm();
+                hideDeleteModal();
+            }
+        });
+
+        loadContacts();
+    </script>
+</body>
+</html>

@@ -40,6 +40,16 @@ def create_user(phone, name):
     return users[phone]
 
 
+def update_user_name(phone, name):
+    users = load_users()
+    user = users.get(phone)
+    if not user:
+        return False
+    user["name"] = name
+    save_users(users)
+    return True
+
+
 def get_user_contacts(phone):
     user = get_user(phone)
     return user.get("contacts", {}) if user else {}

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#fafafa">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <title>Profile - Seio</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background: #fafafa;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .header {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            padding: env(safe-area-inset-top, 20px) 20px 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 100;
+            background: #fafafa;
+        }
+
+        .header-logo {
+            display: inline-block;
+            margin-top: 16px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.7rem;
+            font-weight: 400;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #555;
+            text-decoration: none;
+        }
+
+        .profile-wrapper {
+            position: relative;
+            margin-top: 16px;
+        }
+
+        .profile-btn {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            background:
+                linear-gradient(#fafafa, #fafafa) padding-box,
+                linear-gradient(135deg, #FF6B35, #FF1493) border-box;
+            color: #555;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.15s ease;
+        }
+
+        .profile-btn:active { transform: scale(0.95); }
+
+        .profile-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+            min-width: 160px;
+            padding: 6px 0;
+            opacity: 0;
+            transform: translateY(-4px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 200;
+        }
+
+        .profile-dropdown.open {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .profile-dropdown a {
+            display: block;
+            padding: 10px 16px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #333;
+            text-decoration: none;
+            transition: background 0.15s ease;
+        }
+
+        .profile-dropdown a:hover { background: #f5f5f5; }
+
+        .menu-divider {
+            height: 1px;
+            background: #eee;
+            margin: 4px 0;
+        }
+
+        .content {
+            padding-top: calc(env(safe-area-inset-top, 20px) + 80px);
+            padding-bottom: 40px;
+            width: 90vw;
+            max-width: 380px;
+            margin: 0 auto;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #888;
+            text-decoration: none;
+            margin-bottom: 24px;
+            transition: color 0.2s ease;
+        }
+
+        .back-link:hover { color: #555; }
+        .back-link svg { width: 16px; height: 16px; }
+
+        .page-title {
+            font-size: 1.3rem;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 32px;
+        }
+
+        .field-group {
+            margin-bottom: 24px;
+        }
+
+        .field-label {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 8px;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1.5px solid #ddd;
+            border-radius: 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 400;
+            color: #333;
+            background: #fff;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .field-input:focus { border-color: #FF6B35; }
+
+        .field-input.readonly {
+            background: #f5f5f5;
+            color: #888;
+            cursor: default;
+        }
+
+        .field-input.readonly:focus { border-color: #ddd; }
+
+        .save-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+            margin-top: 8px;
+        }
+
+        .save-btn:hover { opacity: 0.9; }
+        .save-btn:active { transform: scale(0.98); }
+        .save-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+        .save-msg {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            text-align: center;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="/app" class="header-logo">Seio</a>
+        <div class="profile-wrapper">
+            <button class="profile-btn" id="profileBtn" onclick="toggleMenu()">{{ user_name[0]|upper }}</button>
+            <div class="profile-dropdown" id="profileDropdown">
+                <a href="/profile">My Profile</a>
+                <a href="/contacts">My Contacts</a>
+                <div class="menu-divider"></div>
+                <a href="/logout">Log out</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="content">
+        <a href="/app" class="back-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+        </a>
+
+        <h1 class="page-title">My Profile</h1>
+
+        <div class="field-group">
+            <div class="field-label">Name</div>
+            <input type="text" class="field-input" id="nameInput" value="{{ user_name }}">
+        </div>
+
+        <div class="field-group">
+            <div class="field-label">Phone</div>
+            <input type="text" class="field-input readonly" value="{{ user_phone }}" readonly>
+        </div>
+
+        <button class="save-btn" id="saveBtn" onclick="saveName()">Save</button>
+        <div class="save-msg" id="saveMsg"></div>
+    </div>
+
+    <script>
+        function toggleMenu() {
+            document.getElementById('profileDropdown').classList.toggle('open');
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.profile-wrapper')) {
+                document.getElementById('profileDropdown').classList.remove('open');
+            }
+        });
+
+        async function saveName() {
+            var name = document.getElementById('nameInput').value.trim();
+            if (!name) return;
+            document.getElementById('saveBtn').disabled = true;
+            document.getElementById('saveBtn').textContent = 'Saving...';
+            document.getElementById('saveMsg').textContent = '';
+
+            try {
+                var resp = await fetch('/api/profile/update', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name: name})
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('saveMsg').style.color = '#e53e3e';
+                    document.getElementById('saveMsg').textContent = data.error;
+                } else {
+                    document.getElementById('saveMsg').style.color = '#4CAF50';
+                    document.getElementById('saveMsg').textContent = 'Saved';
+                    document.getElementById('profileBtn').textContent = name[0].toUpperCase();
+                    setTimeout(function() { document.getElementById('saveMsg').textContent = ''; }, 2000);
+                }
+            } catch(e) {
+                document.getElementById('saveMsg').style.color = '#e53e3e';
+                document.getElementById('saveMsg').textContent = 'Failed to save';
+            }
+
+            document.getElementById('saveBtn').disabled = false;
+            document.getElementById('saveBtn').textContent = 'Save';
+        }
+
+        document.getElementById('nameInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') saveName();
+        });
+    </script>
+</body>
+</html>

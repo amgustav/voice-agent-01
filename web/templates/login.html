@@ -139,6 +139,27 @@
             color: #FF6B35;
             text-decoration: none;
         }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .remember-row input[type="checkbox"] {
+            accent-color: #FF6B35;
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .remember-row label {
+            font-size: 0.8rem;
+            font-weight: 300;
+            color: #888;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -148,6 +169,10 @@
         <div id="step1" class="auth-step active">
             <p class="auth-label">Enter your phone number</p>
             <input type="tel" class="auth-input" id="phoneInput" placeholder="+1 (555) 123-4567" autocomplete="tel">
+            <div class="remember-row">
+                <input type="checkbox" id="rememberMe" checked>
+                <label for="rememberMe">Remember me</label>
+            </div>
             <button class="auth-btn" id="sendBtn" onclick="sendCode()">Send code</button>
             <div class="auth-error" id="error1"></div>
         </div>
@@ -227,7 +252,7 @@
                 var resp = await fetch('/auth/verify', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone: currentPhone, code: code }),
+                    body: JSON.stringify({ phone: currentPhone, code: code, remember: document.getElementById('rememberMe').checked }),
                 });
                 var data = await resp.json();
                 if (data.error) {

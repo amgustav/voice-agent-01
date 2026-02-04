@@ -3,6 +3,7 @@ import os
 import random
 import re
 import secrets
+from datetime import timedelta
 
 import anthropic
 from dotenv import load_dotenv
@@ -18,6 +19,7 @@ from core.auth import (
     get_user_contacts,
     remove_user_contact,
     store_verification_code,
+    update_user_name,
 )
 from core.contacts import fuzzy_match_contact, load_json, lookup_contact, normalize_phone
 from core.intent import parse_intent
@@ -105,6 +107,7 @@ def expand_abbreviations(text):
 
 app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
 app.secret_key = os.getenv("SECRET_KEY", secrets.token_hex(32))
+app.permanent_session_lifetime = timedelta(days=30)
 
 
 def _get_claude():
@@ -182,6 +185,8 @@ def auth_verify():
     if not ok:
         return jsonify({"error": err}), 400
 
+    remember = data.get("remember", False) if data else False
+    session.permanent = bool(remember)
     session["phone"] = phone
     user = get_user(phone)
     if user:
@@ -208,6 +213,82 @@ def auth_set_name():
 def logout():
     session.clear()
     return redirect("/")
+
+
+@app.route("/profile")
+def profile_page():
+    phone = session.get("phone")
+    if not phone:
+        return redirect("/")
+    user = get_user(phone)
+    if not user:
+        session.clear()
+        return redirect("/")
+    return render_template("profile.html", user_name=user["name"], user_phone=phone)
+
+
+@app.route("/contacts")
+def contacts_page():
+    phone = session.get("phone")
+    if not phone:
+        return redirect("/")
+    user = get_user(phone)
+    if not user:
+        session.clear()
+        return redirect("/")
+    return render_template("contacts.html", user_name=user["name"])
+
+
+@app.route("/api/profile/update", methods=["POST"])
+def api_update_profile():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "not authenticated"}), 401
+    data = request.get_json()
+    name = data.get("name", "").strip() if data else ""
+    if not name:
+        return jsonify({"error": "Name required"}), 400
+    update_user_name(phone, name)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/contacts", methods=["GET"])
+def api_list_contacts():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "not authenticated"}), 401
+    contacts = get_user_contacts(phone)
+    contact_list = [{"name": n, "phone": p} for n, p in sorted(contacts.items())]
+    return jsonify(contact_list)
+
+
+@app.route("/api/contacts/add", methods=["POST"])
+def api_add_contact():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "not authenticated"}), 401
+    data = request.get_json()
+    name = data.get("name", "").strip() if data else ""
+    contact_phone = data.get("phone", "").strip() if data else ""
+    if not name or not contact_phone:
+        return jsonify({"error": "Name and phone required"}), 400
+    add_user_contact(phone, name, contact_phone)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/contacts/delete", methods=["POST"])
+def api_delete_contact():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "not authenticated"}), 401
+    data = request.get_json()
+    name = data.get("name", "").strip() if data else ""
+    if not name:
+        return jsonify({"error": "Name required"}), 400
+    matched, _ = remove_user_contact(phone, name)
+    if matched:
+        return jsonify({"status": "ok"})
+    return jsonify({"error": "Contact not found"}), 404
 
 
 @app.route("/manifest.json")
