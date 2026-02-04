@@ -2,13 +2,24 @@ import json
 import os
 import random
 import re
+import secrets
 
 import anthropic
 from dotenv import load_dotenv
-from flask import Flask, Response, jsonify, render_template, request, send_from_directory
+from flask import Flask, Response, jsonify, redirect, render_template, request, send_from_directory, session
 from twilio.rest import Client
 
-from core.contacts import fuzzy_match_contact, load_json, lookup_contact
+from core.auth import (
+    add_user_contact,
+    check_verification_code,
+    create_user,
+    generate_verification_code,
+    get_user,
+    get_user_contacts,
+    remove_user_contact,
+    store_verification_code,
+)
+from core.contacts import fuzzy_match_contact, load_json, lookup_contact, normalize_phone
 from core.intent import parse_intent
 from core.messaging import (
     generate_message,
@@ -93,6 +104,7 @@ def expand_abbreviations(text):
 
 
 app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
+app.secret_key = os.getenv("SECRET_KEY", secrets.token_hex(32))
 
 
 def _get_claude():
@@ -115,7 +127,87 @@ def _get_twilio_number():
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    if "phone" in session and get_user(session["phone"]):
+        return redirect("/app")
+    return render_template("login.html")
+
+
+@app.route("/app")
+def app_page():
+    phone = session.get("phone")
+    if not phone:
+        return redirect("/")
+    user = get_user(phone)
+    if not user:
+        session.clear()
+        return redirect("/")
+    return render_template("index.html", user_name=user["name"])
+
+
+@app.route("/auth/send-code", methods=["POST"])
+def auth_send_code():
+    data = request.get_json()
+    phone = data.get("phone", "").strip() if data else ""
+    if not phone:
+        return jsonify({"error": "Phone number required"}), 400
+
+    phone = normalize_phone(phone)
+    code = generate_verification_code()
+    store_verification_code(phone, code)
+
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+    try:
+        twilio.messages.create(
+            body=f"Your Seio code is: {code}",
+            from_=twilio_number,
+            to=phone,
+        )
+    except Exception as e:
+        return jsonify({"error": f"Could not send SMS: {e}"}), 500
+
+    return jsonify({"status": "sent"})
+
+
+@app.route("/auth/verify", methods=["POST"])
+def auth_verify():
+    data = request.get_json()
+    phone = normalize_phone(data.get("phone", "").strip()) if data else ""
+    code = data.get("code", "").strip() if data else ""
+
+    if not phone or not code:
+        return jsonify({"error": "Phone and code required"}), 400
+
+    ok, err = check_verification_code(phone, code)
+    if not ok:
+        return jsonify({"error": err}), 400
+
+    session["phone"] = phone
+    user = get_user(phone)
+    if user:
+        return jsonify({"status": "ok", "new_user": False, "name": user["name"]})
+    return jsonify({"status": "ok", "new_user": True})
+
+
+@app.route("/auth/set-name", methods=["POST"])
+def auth_set_name():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "Not authenticated"}), 401
+
+    data = request.get_json()
+    name = data.get("name", "").strip() if data else ""
+    if not name:
+        return jsonify({"error": "Name required"}), 400
+
+    create_user(phone, name)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
 
 
 @app.route("/manifest.json")
@@ -182,12 +274,16 @@ def speak_endpoint():
 
 @app.route("/transcribe", methods=["POST"])
 def transcribe_audio():
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "not authenticated"}), 401
+
     if "audio" not in request.files:
         return jsonify({"error": "no audio file"}), 400
 
     audio_file = request.files["audio"]
     wav_bytes = audio_file.read()
-    contacts = load_json("contacts.json")
+    contacts = get_user_contacts(phone)
     text = transcribe_wav_bytes(wav_bytes, contacts)
 
     if not text:
@@ -198,12 +294,16 @@ def transcribe_audio():
 
 @app.route("/command", methods=["POST"])
 def process_command():
+    user_phone = session.get("phone")
+    if not user_phone:
+        return jsonify({"error": "not authenticated"}), 401
+
     data = request.get_json()
     text = data.get("text", "").strip()
     if not text:
         return jsonify({"error": "empty command"}), 400
 
-    contacts = load_json("contacts.json")
+    contacts = get_user_contacts(user_phone)
     voice_profile = load_json("voice_profile.json")
     claude = _get_claude()
     twilio = _get_twilio()
@@ -216,7 +316,37 @@ def process_command():
 
     intent_type = intent.get("intent_type", "UNKNOWN")
 
-    if intent_type == "REPLY":
+    if intent_type == "ADD_CONTACT":
+        contact_name = intent.get("contact_name")
+        contact_phone = intent.get("phone_number")
+        if not contact_name or not contact_phone:
+            return jsonify({"error": "I need a name and phone number"}), 400
+        add_user_contact(user_phone, contact_name, contact_phone)
+        confirmation = f"Got it, {contact_name} added"
+        return jsonify({"status": "ok", "type": "contact_management", "confirmation": confirmation})
+
+    elif intent_type == "LIST_CONTACTS":
+        names = sorted(name.capitalize() for name in contacts)
+        if not names:
+            confirmation = "You have no contacts saved"
+        else:
+            count = len(names)
+            names_str = " and ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
+            confirmation = f"You have {count} contact{'s' if count != 1 else ''}: {names_str}"
+        return jsonify({"status": "ok", "type": "contact_management", "confirmation": confirmation})
+
+    elif intent_type == "REMOVE_CONTACT":
+        contact_name = intent.get("contact_name")
+        if not contact_name:
+            return jsonify({"error": "I need a name to remove"}), 400
+        matched, _ = remove_user_contact(user_phone, contact_name)
+        if matched:
+            confirmation = f"{matched.capitalize()} removed"
+        else:
+            confirmation = f"I don't have a contact named {contact_name}"
+        return jsonify({"status": "ok", "type": "contact_management", "confirmation": confirmation})
+
+    elif intent_type == "REPLY":
         name = intent.get("recipient")
         message_text = intent.get("message", "")
         if not name or not message_text:
@@ -224,7 +354,7 @@ def process_command():
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            return jsonify({"error": f"unknown contact: {name}"}), 400
+            return jsonify({"error": f"I don't have a number for {name}. Say 'Add contact {name}' followed by the phone number."}), 400
 
         # Build confirmation from user's words BEFORE sending SMS
         prefix = random.choice(CONFIRMATIONS)
@@ -256,7 +386,7 @@ def process_command():
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            return jsonify({"error": f"unknown contact: {name}"}), 400
+            return jsonify({"error": f"I don't have a number for {name}. Say 'Add contact {name}' followed by the phone number."}), 400
 
         # Build confirmation from user's words BEFORE sending SMS
         prefix = random.choice(CONFIRMATIONS)
@@ -330,6 +460,10 @@ def get_replies():
 
 @app.route("/reply", methods=["POST"])
 def send_reply():
+    user_phone = session.get("phone")
+    if not user_phone:
+        return jsonify({"error": "not authenticated"}), 401
+
     data = request.get_json()
     name = data.get("name", "").strip()
     message_intent = data.get("message", "").strip()
@@ -337,7 +471,7 @@ def send_reply():
     if not name or not message_intent:
         return jsonify({"error": "name and message required"}), 400
 
-    contacts = load_json("contacts.json")
+    contacts = get_user_contacts(user_phone)
     voice_profile = load_json("voice_profile.json")
     claude = _get_claude()
     twilio = _get_twilio()

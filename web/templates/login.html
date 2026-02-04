@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#fafafa">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Seio">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <title>Seio</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background: #fafafa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .brand {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding-top: env(safe-area-inset-top, 20px);
+            text-align: center;
+        }
+
+        .brand span {
+            display: inline-block;
+            margin-top: 16px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.7rem;
+            font-weight: 400;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #555;
+        }
+
+        .auth-container {
+            width: 90vw;
+            max-width: 340px;
+            text-align: center;
+        }
+
+        .auth-step {
+            display: none;
+        }
+
+        .auth-step.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .auth-label {
+            font-size: 0.9rem;
+            font-weight: 300;
+            color: #888;
+            margin-bottom: 20px;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1.5px solid #ddd;
+            border-radius: 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 400;
+            color: #333;
+            background: #fff;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .auth-input:focus {
+            border-color: #FF6B35;
+        }
+
+        .auth-input.code-input {
+            text-align: center;
+            letter-spacing: 0.3em;
+            font-size: 1.4rem;
+        }
+
+        .auth-btn {
+            width: 100%;
+            margin-top: 14px;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+        }
+
+        .auth-btn:hover { opacity: 0.9; }
+        .auth-btn:active { transform: scale(0.98); }
+        .auth-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+        .auth-error {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: #e53e3e;
+            min-height: 20px;
+        }
+
+        .auth-subtle {
+            margin-top: 12px;
+            font-size: 0.75rem;
+            color: #aaa;
+        }
+
+        .auth-subtle a {
+            color: #FF6B35;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="brand"><span>Seio</span></div>
+
+    <div class="auth-container">
+        <div id="step1" class="auth-step active">
+            <p class="auth-label">Enter your phone number</p>
+            <input type="tel" class="auth-input" id="phoneInput" placeholder="+1 (555) 123-4567" autocomplete="tel">
+            <button class="auth-btn" id="sendBtn" onclick="sendCode()">Send code</button>
+            <div class="auth-error" id="error1"></div>
+        </div>
+
+        <div id="step2" class="auth-step">
+            <p class="auth-label">Enter the code sent to <span id="phoneSent"></span></p>
+            <input type="text" class="auth-input code-input" id="codeInput" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="000000" autocomplete="one-time-code">
+            <button class="auth-btn" id="verifyBtn" onclick="verify()">Verify</button>
+            <div class="auth-error" id="error2"></div>
+            <p class="auth-subtle">Didn't get it? <a href="#" onclick="goBack(); return false;">Try again</a></p>
+        </div>
+
+        <div id="step3" class="auth-step">
+            <p class="auth-label">What's your name?</p>
+            <input type="text" class="auth-input" id="nameInput" placeholder="Your name" autocomplete="given-name">
+            <button class="auth-btn" id="nameBtn" onclick="setName()">Continue</button>
+            <div class="auth-error" id="error3"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPhone = '';
+
+        function showStep(n) {
+            document.querySelectorAll('.auth-step').forEach(function(el) { el.classList.remove('active'); });
+            document.getElementById('step' + n).classList.add('active');
+        }
+
+        function goBack() {
+            document.getElementById('error1').textContent = '';
+            showStep(1);
+        }
+
+        async function sendCode() {
+            var phone = document.getElementById('phoneInput').value.trim();
+            if (!phone) {
+                document.getElementById('error1').textContent = 'Enter a phone number';
+                return;
+            }
+            document.getElementById('error1').textContent = '';
+            document.getElementById('sendBtn').disabled = true;
+            document.getElementById('sendBtn').textContent = 'Sending...';
+
+            try {
+                var resp = await fetch('/auth/send-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: phone }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error1').textContent = data.error;
+                } else {
+                    currentPhone = phone;
+                    document.getElementById('phoneSent').textContent = phone;
+                    showStep(2);
+                    document.getElementById('codeInput').focus();
+                }
+            } catch (e) {
+                document.getElementById('error1').textContent = 'Failed to send code';
+            }
+            document.getElementById('sendBtn').disabled = false;
+            document.getElementById('sendBtn').textContent = 'Send code';
+        }
+
+        async function verify() {
+            var code = document.getElementById('codeInput').value.trim();
+            if (!code || code.length !== 6) {
+                document.getElementById('error2').textContent = 'Enter the 6-digit code';
+                return;
+            }
+            document.getElementById('error2').textContent = '';
+            document.getElementById('verifyBtn').disabled = true;
+            document.getElementById('verifyBtn').textContent = 'Verifying...';
+
+            try {
+                var resp = await fetch('/auth/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: currentPhone, code: code }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error2').textContent = data.error;
+                } else if (data.new_user) {
+                    showStep(3);
+                    document.getElementById('nameInput').focus();
+                } else {
+                    window.location.href = '/app';
+                }
+            } catch (e) {
+                document.getElementById('error2').textContent = 'Verification failed';
+            }
+            document.getElementById('verifyBtn').disabled = false;
+            document.getElementById('verifyBtn').textContent = 'Verify';
+        }
+
+        async function setName() {
+            var name = document.getElementById('nameInput').value.trim();
+            if (!name) {
+                document.getElementById('error3').textContent = 'Enter your name';
+                return;
+            }
+            document.getElementById('error3').textContent = '';
+            document.getElementById('nameBtn').disabled = true;
+            document.getElementById('nameBtn').textContent = 'Saving...';
+
+            try {
+                var resp = await fetch('/auth/set-name', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error3').textContent = data.error;
+                } else {
+                    window.location.href = '/app';
+                }
+            } catch (e) {
+                document.getElementById('error3').textContent = 'Failed to save';
+            }
+            document.getElementById('nameBtn').disabled = false;
+            document.getElementById('nameBtn').textContent = 'Continue';
+        }
+
+        document.getElementById('phoneInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') sendCode(); });
+        document.getElementById('codeInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') verify(); });
+        document.getElementById('nameInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') setName(); });
+    </script>
+</body>
+</html>

@@ -56,6 +56,23 @@
             color: #555;
         }
 
+        .user-info {
+            margin-top: 4px;
+            font-size: 0.7rem;
+            font-weight: 300;
+            color: #bbb;
+        }
+
+        .user-info a {
+            color: #bbb;
+            text-decoration: none;
+            margin-left: 6px;
+        }
+
+        .user-info a:hover {
+            color: #888;
+        }
+
         /* Main container — normal flow, centered by body flex */
         .center {
             display: flex;
@@ -291,7 +308,10 @@
     </style>
 </head>
 <body>
-    <div class="brand"><span>Seio</span></div>
+    <div class="brand">
+        <span>Seio</span>
+        {% if user_name %}<div class="user-info">{{ user_name }} &middot; <a href="/logout">Log out</a></div>{% endif %}
+    </div>
 
     <div class="center">
         <button class="mic-btn" id="micBtn" onclick="toggleRecording()">
@@ -738,6 +758,13 @@
 
         // --- Command processing ---
         async function sendCommand(text) {
+            var lower = text.toLowerCase();
+            if (lower.includes('log me out') || lower.includes('log out')) {
+                showStatus('Logging out...');
+                window.location.href = '/logout';
+                return;
+            }
+
             showStatus('Sending...');
             try {
                 const resp = await fetch('/command', {
