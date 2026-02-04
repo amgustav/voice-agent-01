@@ -72,6 +72,14 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
+        .onboarding-text {
+            font-size: 0.85rem;
+            font-weight: 300;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
         .auth-label {
             font-size: 0.9rem;
             font-weight: 300;
@@ -167,7 +175,8 @@
 
     <div class="auth-container">
         <div id="step1" class="auth-step active">
-            <p class="auth-label">Enter your phone number</p>
+            <p class="onboarding-text">Seio lets you text your friends using just your voice.<br>Speak &rarr; we send the text &rarr; hear their reply.</p>
+            <p class="auth-label">Sign in with your phone number to get started</p>
             <input type="tel" class="auth-input" id="phoneInput" placeholder="+1 (555) 123-4567" autocomplete="tel">
             <div class="remember-row">
                 <input type="checkbox" id="rememberMe" checked>

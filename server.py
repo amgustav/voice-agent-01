@@ -431,11 +431,11 @@ def process_command():
         name = intent.get("recipient")
         message_text = intent.get("message", "")
         if not name or not message_text:
-            return jsonify({"error": "could not parse reply"}), 400
+            return jsonify({"error": "I couldn't understand that reply. Try 'Tell [name] [your message]'."}), 400
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            return jsonify({"error": f"I don't have a number for {name}. Say 'Add contact {name}' followed by the phone number."}), 400
+            return jsonify({"error": "I don't recognize that name. Tap the contacts button to add friends, or say 'show my contacts' to see who you have."}), 400
 
         # Build confirmation from user's words BEFORE sending SMS
         prefix = random.choice(CONFIRMATIONS)
@@ -463,11 +463,11 @@ def process_command():
     elif intent_type == "INVITE":
         name = intent.get("recipient")
         if not name:
-            return jsonify({"error": "no recipient found"}), 400
+            return jsonify({"error": "I didn't catch who you want to message. Try 'Ask [name] about [something]'."}), 400
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            return jsonify({"error": f"I don't have a number for {name}. Say 'Add contact {name}' followed by the phone number."}), 400
+            return jsonify({"error": "I don't recognize that name. Tap the contacts button to add friends, or say 'show my contacts' to see who you have."}), 400
 
         # Build confirmation from user's words BEFORE sending SMS
         prefix = random.choice(CONFIRMATIONS)
@@ -501,7 +501,7 @@ def process_command():
         matched = fuzzy_match_contact(name, contacts) if name else None
 
         if not matched:
-            return jsonify({"error": f"unknown contact: {name}"}), 400
+            return jsonify({"error": "I don't recognize that name. Tap the contacts button to add friends, or say 'show my contacts' to see who you have."}), 400
 
         all_replies = load_replies()
         contact_replies = [r for r in all_replies if r.get("recipient", "").lower() == matched.lower()]
@@ -530,7 +530,7 @@ def process_command():
         })
 
     else:
-        return jsonify({"error": "could not understand command"}), 400
+        return jsonify({"error": "Sorry, I didn't catch that. Try something like 'Ask [name] if they want to grab coffee tomorrow'."}), 400
 
 
 @app.route("/replies", methods=["GET"])
@@ -560,7 +560,7 @@ def send_reply():
 
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
-        return jsonify({"error": f"unknown contact: {name}"}), 400
+        return jsonify({"error": "I don't recognize that name. Tap the contacts button to add friends, or say 'show my contacts' to see who you have."}), 400
 
     phone = contacts[matched]
     reply_text = generate_reply(claude, voice_profile, message_intent)

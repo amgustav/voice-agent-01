@@ -359,6 +359,126 @@
             color: #333;
             background: #eee;
         }
+
+        /* Tutorial overlay */
+        .tutorial-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            animation: tutFadeIn 0.3s ease;
+        }
+
+        @keyframes tutFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .tutorial-card {
+            background: white;
+            border-radius: 20px;
+            padding: 32px 28px 24px;
+            width: 88vw;
+            max-width: 340px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.15);
+            animation: tutSlideUp 0.3s ease;
+        }
+
+        @keyframes tutSlideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .tutorial-title {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: #333;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .tutorial-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .step-num {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .step-text {
+            font-size: 0.88rem;
+            font-weight: 300;
+            color: #555;
+            line-height: 1.5;
+            padding-top: 3px;
+        }
+
+        .tutorial-btn {
+            width: 100%;
+            margin-top: 8px;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+        }
+
+        .tutorial-btn:hover { opacity: 0.9; }
+        .tutorial-btn:active { transform: scale(0.98); }
+
+        /* Help button */
+        .help-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 20px;
+            bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1.5px solid #ddd;
+            background: white;
+            color: #aaa;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            transition: border-color 0.2s ease, color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .help-btn:hover { border-color: #FF6B35; color: #FF6B35; }
+
+        /* Error state for status text */
+        .ephemeral-text.error-msg {
+            color: rgba(180, 50, 50, 0.85);
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -405,6 +525,27 @@
                 <div class="tap-hint">Tap to speak</div>
                 <div class="example-hint" id="exampleText">Try: "Ask Gustav if he wants to grab coffee tomorrow"</div>
             </div>
+        </div>
+    </div>
+
+    <button class="help-btn" onclick="showTutorial()">?</button>
+
+    <div class="tutorial-overlay" id="tutorialOverlay" style="display:none" onclick="if(event.target===this)dismissTutorial()">
+        <div class="tutorial-card">
+            <div class="tutorial-title">Welcome to Seio</div>
+            <div class="tutorial-step">
+                <span class="step-num">1</span>
+                <span class="step-text">Add your friends' phone numbers</span>
+            </div>
+            <div class="tutorial-step">
+                <span class="step-num">2</span>
+                <span class="step-text">Tap the mic and say "Ask [name] if they want to grab coffee"</span>
+            </div>
+            <div class="tutorial-step">
+                <span class="step-num">3</span>
+                <span class="step-text">Hear their reply read back to you</span>
+            </div>
+            <button class="tutorial-btn" onclick="dismissTutorial()">Got it</button>
         </div>
     </div>
 
@@ -561,6 +702,7 @@
         // --- Ephemeral status ---
         function showStatus(msg, duration) {
             if (fadeTimer) clearTimeout(fadeTimer);
+            statusText.onclick = null;
             statusText.textContent = msg;
             statusText.className = 'ephemeral-text visible';
             if (duration) {
@@ -570,8 +712,19 @@
             }
         }
 
+        function showError(msg) {
+            if (fadeTimer) clearTimeout(fadeTimer);
+            statusText.textContent = msg;
+            statusText.className = 'ephemeral-text visible error-msg';
+            statusText.onclick = function() {
+                hideStatus();
+                statusText.onclick = null;
+            };
+        }
+
         function hideStatus() {
             if (fadeTimer) clearTimeout(fadeTimer);
+            statusText.onclick = null;
             statusText.className = 'ephemeral-text fading';
         }
 
@@ -811,10 +964,10 @@
                     addLogEntry('user', data.text);
                     await sendCommand(data.text);
                 } else {
-                    showStatus('Could not transcribe', 3000);
+                    showError("Couldn't hear that clearly. Tap the mic to try again.");
                 }
             } catch (e) {
-                showStatus('Error: ' + e.message, 3000);
+                showError('Something went wrong. Tap the mic to try again.');
             }
 
             micBtn.className = 'mic-btn';
@@ -839,7 +992,7 @@
                 const data = await resp.json();
 
                 if (data.error) {
-                    showStatus(data.error, 3000);
+                    showError(data.error);
                     return;
                 }
 
@@ -858,7 +1011,7 @@
 
                 hideStatus();
             } catch (e) {
-                showStatus('Failed', 3000);
+                showError('Something went wrong. Tap the mic to try again.');
             }
         }
 
@@ -960,6 +1113,20 @@
                 if (dd) dd.classList.remove('open');
             }
         });
+
+        // --- Tutorial ---
+        function showTutorial() {
+            document.getElementById('tutorialOverlay').style.display = '';
+        }
+
+        function dismissTutorial() {
+            localStorage.setItem('seio_tutorial_seen', '1');
+            document.getElementById('tutorialOverlay').style.display = 'none';
+        }
+
+        if (!localStorage.getItem('seio_tutorial_seen')) {
+            showTutorial();
+        }
     </script>
 </body>
 </html>
