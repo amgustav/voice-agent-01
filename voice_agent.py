@@ -11,7 +11,10 @@ from twilio.rest import Client
 
 from voice_input import record_audio, transcribe, cleanup_audio
 from voice_output import speak
-from core.contacts import load_json, fuzzy_match_contact
+from core.contacts import (
+    load_json, fuzzy_match_contact, ensure_contacts_file,
+    add_contact, remove_contact, list_contact_names,
+)
 from core.intent import parse_intent, is_actionable, is_exit_command
 from core.messaging import generate_message, generate_reply, send_sms
 
@@ -25,7 +28,7 @@ def process_reply(claude, twilio, twilio_number, voice_profile, contacts, name, 
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
         print(f"Error: unknown contact: {name}")
-        speak(f"Don't know {name}")
+        speak(f"I don't have a number for {name}. Say add contact {name} followed by the phone number.")
         return
 
     name = matched
@@ -67,7 +70,7 @@ def process_invite(claude, twilio, twilio_number, voice_profile, contacts, inten
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
         print(f"Error: unknown contact: {name}")
-        speak(f"Don't know {name}")
+        speak(f"I don't have a number for {name}. Say add contact {name} followed by the phone number.")
         return
 
     name = matched
@@ -103,6 +106,45 @@ def process_invite(claude, twilio, twilio_number, voice_profile, contacts, inten
         speak(f"Could not send to {name}")
 
 
+def process_add_contact(contacts, intent):
+    """Handle add contact command."""
+    name = intent.get("contact_name")
+    phone = intent.get("phone_number")
+    if not name or not phone:
+        speak("I need a name and phone number. Say add contact followed by name and number.")
+        return
+    updated = add_contact(name, phone)
+    contacts.clear()
+    contacts.update(updated)
+    speak(f"Got it, {name} added")
+
+
+def process_list_contacts(contacts):
+    """Handle list contacts command."""
+    names = list_contact_names(contacts)
+    if not names:
+        speak("You have no contacts saved.")
+        return
+    count = len(names)
+    names_str = " and ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
+    speak(f"You have {count} contact{'s' if count != 1 else ''}: {names_str}")
+
+
+def process_remove_contact(contacts, intent):
+    """Handle remove contact command."""
+    name = intent.get("contact_name")
+    if not name:
+        speak("I need a name. Say remove followed by the contact name.")
+        return
+    matched, updated = remove_contact(name)
+    if matched:
+        contacts.clear()
+        contacts.update(updated)
+        speak(f"{matched.capitalize()} removed")
+    else:
+        speak(f"I don't have a contact named {name}")
+
+
 def handle_intent(claude, twilio, twilio_number, voice_profile, contacts, text):
     """Parse intent with Claude and route to appropriate handler."""
     intent = parse_intent(text, list(contacts.keys()))
@@ -111,6 +153,12 @@ def handle_intent(claude, twilio, twilio_number, voice_profile, contacts, text):
 
     if intent_type == "EXIT":
         return "EXIT"
+    elif intent_type == "ADD_CONTACT":
+        process_add_contact(contacts, intent)
+    elif intent_type == "LIST_CONTACTS":
+        process_list_contacts(contacts)
+    elif intent_type == "REMOVE_CONTACT":
+        process_remove_contact(contacts, intent)
     elif intent_type == "REPLY":
         name = intent.get("recipient")
         message = intent.get("message")
@@ -144,6 +192,7 @@ def main():
         return
 
     voice_profile = load_json("voice_profile.json")
+    ensure_contacts_file()
     contacts = load_json("contacts.json")
     claude = anthropic.Anthropic(api_key=anthropic_key)
     twilio_client = Client(twilio_sid, twilio_token)

@@ -6,7 +6,7 @@ import requests
 from dotenv import load_dotenv
 from twilio.rest import Client
 
-from core.contacts import load_json, fuzzy_match_contact
+from core.contacts import load_json, fuzzy_match_contact, ensure_contacts_file
 from core.intent import parse_intent
 from core.messaging import generate_message, generate_reply, send_sms, save_context
 
@@ -32,6 +32,7 @@ def main():
     railway_url = os.getenv("RAILWAY_URL")
 
     voice_profile = load_json("voice_profile.json")
+    ensure_contacts_file()
     contacts = load_json("contacts.json")
 
     claude = anthropic.Anthropic(api_key=anthropic_key)
@@ -50,7 +51,7 @@ def main():
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            print(f"Error: unknown contact: {name}")
+            print(f"Error: no contact named '{name}'. Add with: \"Add contact {name} +1234567890\"")
             sys.exit(1)
 
         phone = contacts[matched]
@@ -87,7 +88,7 @@ def main():
 
         matched = fuzzy_match_contact(name, contacts)
         if not matched:
-            print(f"Error: unknown contact: {name}")
+            print(f"Error: no contact named '{name}'. Add with: \"Add contact {name} +1234567890\"")
             sys.exit(1)
 
         message = generate_message(claude, voice_profile, intent)
