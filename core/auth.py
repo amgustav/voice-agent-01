@@ -50,6 +50,23 @@ def update_user_name(phone, name):
     return True
 
 
+def get_user_twilio_number(phone):
+    user = get_user(phone)
+    if not user:
+        return None
+    return user.get("twilio_number")
+
+
+def set_user_twilio_number(phone, twilio_number):
+    users = load_users()
+    user = users.get(phone)
+    if not user:
+        return False
+    user["twilio_number"] = normalize_phone(twilio_number)
+    save_users(users)
+    return True
+
+
 def get_user_contacts(phone):
     user = get_user(phone)
     return user.get("contacts", {}) if user else {}
