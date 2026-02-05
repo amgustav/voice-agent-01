@@ -187,8 +187,7 @@ def auth_verify():
     if not ok:
         return jsonify({"error": err}), 400
 
-    remember = data.get("remember", False) if data else False
-    session.permanent = bool(remember)
+    session.permanent = True
     session["phone"] = phone
     user = get_user(phone)
     if user:
