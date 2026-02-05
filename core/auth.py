@@ -3,6 +3,8 @@ import os
 import random
 import time
 
+import bcrypt
+
 from core.contacts import fuzzy_match_contact, normalize_phone
 
 USERS_FILE = "users.json"
@@ -114,3 +116,41 @@ def check_verification_code(phone, code):
         return False, "Invalid code"
     del _verification_codes[phone]
     return True, None
+
+
+def user_exists(phone):
+    """Check if a user exists for this phone number."""
+    return get_user(phone) is not None
+
+
+def user_has_password(phone):
+    """Check if user has a password set."""
+    user = get_user(phone)
+    if not user:
+        return False
+    return bool(user.get("password_hash"))
+
+
+def set_user_password(phone, password):
+    """Hash and store password for user."""
+    users = load_users()
+    user = users.get(phone)
+    if not user:
+        return False
+    password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
+    user["password_hash"] = password_hash.decode("utf-8")
+    save_users(users)
+    return True
+
+
+def check_user_password(phone, password):
+    """Verify password for user. Returns (success, error_message)."""
+    user = get_user(phone)
+    if not user:
+        return False, "User not found"
+    password_hash = user.get("password_hash")
+    if not password_hash:
+        return False, "No password set"
+    if bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8")):
+        return True, None
+    return False, "Incorrect password"

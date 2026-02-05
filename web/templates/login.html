@@ -236,12 +236,19 @@
             color: #333;
         }
 
+        .phone-display {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 16px;
+        }
+
     </style>
 </head>
 <body>
     <div class="brand"><span>Seio</span></div>
 
     <div class="auth-container">
+        <!-- Step 0: Welcome back with saved accounts -->
         <div id="step0" class="auth-step">
             <p class="welcome-title">Welcome back</p>
             <div class="saved-accounts" id="savedAccountsList"></div>
@@ -249,33 +256,65 @@
             <button class="different-number-btn" onclick="showNewLogin()">Use a different number</button>
         </div>
 
+        <!-- Step 1: Phone number entry -->
         <div id="step1" class="auth-step">
             <p class="onboarding-text">Seio lets you text your friends using just your voice.<br>Speak &rarr; we send the text &rarr; hear their reply.</p>
             <p class="auth-label">Sign in with your phone number to get started</p>
             <input type="tel" class="auth-input" id="phoneInput" placeholder="+1 (555) 123-4567" autocomplete="tel">
-            <button class="auth-btn" id="sendBtn" onclick="sendCode()">Send code</button>
+            <button class="auth-btn" id="continueBtn" onclick="checkPhone()">Continue</button>
             <div class="auth-error" id="error1"></div>
         </div>
 
+        <!-- Step 2: Password entry for existing users -->
         <div id="step2" class="auth-step">
-            <p class="auth-label">Enter the code sent to <span id="phoneSent"></span></p>
-            <input type="text" class="auth-input code-input" id="codeInput" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="000000" autocomplete="one-time-code">
-            <button class="auth-btn" id="verifyBtn" onclick="verify()">Verify</button>
+            <p class="phone-display" id="passwordPhoneDisplay"></p>
+            <p class="auth-label">Enter your password</p>
+            <input type="password" class="auth-input" id="passwordInput" placeholder="Password" autocomplete="current-password">
+            <button class="auth-btn" id="loginBtn" onclick="loginWithPassword()">Log in</button>
             <div class="auth-error" id="error2"></div>
-            <p class="auth-subtle">Didn't get it? <a href="#" onclick="goBack(); return false;">Try again</a></p>
+            <p class="auth-subtle"><a href="#" onclick="forgotPassword(); return false;">Forgot password?</a></p>
+            <p class="auth-subtle" style="margin-top: 8px;"><a href="#" onclick="goToPhoneEntry(); return false;">Use a different number</a></p>
         </div>
 
+        <!-- Step 3: SMS code entry (new users / forgot password) -->
         <div id="step3" class="auth-step">
+            <p class="auth-label">Enter the code sent to <span id="phoneSent"></span></p>
+            <input type="text" class="auth-input code-input" id="codeInput" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="000000" autocomplete="one-time-code">
+            <button class="auth-btn" id="verifyBtn" onclick="verifyCode()">Verify</button>
+            <div class="auth-error" id="error3"></div>
+            <p class="auth-subtle">Didn't get it? <a href="#" onclick="resendCode(); return false;">Try again</a></p>
+        </div>
+
+        <!-- Step 4: Name entry (new users only) -->
+        <div id="step4" class="auth-step">
             <p class="auth-label">What's your name?</p>
             <input type="text" class="auth-input" id="nameInput" placeholder="Your name" autocomplete="given-name">
             <button class="auth-btn" id="nameBtn" onclick="setName()">Continue</button>
-            <div class="auth-error" id="error3"></div>
+            <div class="auth-error" id="error4"></div>
+        </div>
+
+        <!-- Step 5: Set password (new users after name) -->
+        <div id="step5" class="auth-step">
+            <p class="auth-label">Set a password for quick login</p>
+            <input type="password" class="auth-input" id="newPasswordInput" placeholder="Password (min 6 characters)" autocomplete="new-password">
+            <button class="auth-btn" id="setPasswordBtn" onclick="setPassword()">Continue</button>
+            <div class="auth-error" id="error5"></div>
+        </div>
+
+        <!-- Step 6: Reset password (forgot password flow) -->
+        <div id="step6" class="auth-step">
+            <p class="auth-label">Set a new password</p>
+            <input type="password" class="auth-input" id="resetPasswordInput" placeholder="New password (min 6 characters)" autocomplete="new-password">
+            <button class="auth-btn" id="resetPasswordBtn" onclick="resetPassword()">Reset password</button>
+            <div class="auth-error" id="error6"></div>
         </div>
     </div>
 
     <script>
         let currentPhone = '';
         let pendingName = '';
+        let isForgotPasswordFlow = false;
+        let verificationCode = '';
 
         // Saved accounts management
         function getSavedAccounts() {
@@ -288,19 +327,16 @@
 
         function saveAccount(phone, name) {
             var accounts = getSavedAccounts();
-            // Remove existing entry for this phone
             accounts = accounts.filter(function(a) { return a.phone !== phone; });
-            // Add at the beginning (most recent first)
             accounts.unshift({ phone: phone, name: name });
             localStorage.setItem('seio_accounts', JSON.stringify(accounts));
         }
 
         function maskPhone(phone) {
-            // Show first few and last 3 digits: +46•••••030
             if (phone.length <= 6) return phone;
             var start = phone.slice(0, 3);
             var end = phone.slice(-3);
-            var middle = '•'.repeat(Math.min(phone.length - 6, 5));
+            var middle = '\u2022'.repeat(Math.min(phone.length - 6, 5));
             return start + middle + end;
         }
 
@@ -311,12 +347,12 @@
             accounts.forEach(function(account) {
                 var div = document.createElement('div');
                 div.className = 'saved-account';
-                div.onclick = function() { loginWithAccount(account); };
+                div.onclick = function() { loginWithSavedAccount(account); };
                 div.innerHTML = '<div class="saved-account-info">' +
                     '<div class="saved-account-name">' + escapeHtml(account.name) + '</div>' +
                     '<div class="saved-account-phone">' + maskPhone(account.phone) + '</div>' +
                     '</div>' +
-                    '<div class="saved-account-arrow">›</div>';
+                    '<div class="saved-account-arrow">\u203A</div>';
                 container.appendChild(div);
             });
         }
@@ -339,7 +375,8 @@
             document.getElementById('phoneInput').focus();
         }
 
-        function goBack() {
+        function goToPhoneEntry() {
+            document.getElementById('phoneInput').value = '';
             document.getElementById('error1').textContent = '';
             var accounts = getSavedAccounts();
             if (accounts.length > 0) {
@@ -349,43 +386,57 @@
             }
         }
 
-        async function loginWithAccount(account) {
+        async function loginWithSavedAccount(account) {
             currentPhone = account.phone;
             pendingName = account.name;
-            document.getElementById('phoneSent').textContent = maskPhone(account.phone);
-
-            // Send verification code
-            try {
-                var resp = await fetch('/auth/send-code', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone: account.phone }),
-                });
-                var data = await resp.json();
-                if (data.error) {
-                    // Show error on step 0 briefly, then go to step 1
-                    alert(data.error);
-                    showNewLogin();
-                } else {
-                    showStep(2);
-                    document.getElementById('codeInput').value = '';
-                    document.getElementById('codeInput').focus();
-                }
-            } catch (e) {
-                alert('Failed to send code');
-            }
+            document.getElementById('passwordPhoneDisplay').textContent = maskPhone(account.phone);
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('error2').textContent = '';
+            showStep(2);
+            document.getElementById('passwordInput').focus();
         }
 
-        async function sendCode() {
+        async function checkPhone() {
             var phone = document.getElementById('phoneInput').value.trim();
             if (!phone) {
                 document.getElementById('error1').textContent = 'Enter a phone number';
                 return;
             }
             document.getElementById('error1').textContent = '';
-            document.getElementById('sendBtn').disabled = true;
-            document.getElementById('sendBtn').textContent = 'Sending...';
+            document.getElementById('continueBtn').disabled = true;
+            document.getElementById('continueBtn').textContent = 'Checking...';
 
+            try {
+                var resp = await fetch('/auth/check-user', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: phone }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error1').textContent = data.error;
+                } else if (data.exists && data.has_password) {
+                    // Existing user with password - show password entry
+                    currentPhone = phone;
+                    document.getElementById('passwordPhoneDisplay').textContent = phone;
+                    document.getElementById('passwordInput').value = '';
+                    document.getElementById('error2').textContent = '';
+                    showStep(2);
+                    document.getElementById('passwordInput').focus();
+                } else {
+                    // New user or user without password - send SMS code
+                    currentPhone = phone;
+                    isForgotPasswordFlow = false;
+                    await sendSMSCode(phone);
+                }
+            } catch (e) {
+                document.getElementById('error1').textContent = 'Connection failed';
+            }
+            document.getElementById('continueBtn').disabled = false;
+            document.getElementById('continueBtn').textContent = 'Continue';
+        }
+
+        async function sendSMSCode(phone) {
             try {
                 var resp = await fetch('/auth/send-code', {
                     method: 'POST',
@@ -395,30 +446,113 @@
                 var data = await resp.json();
                 if (data.error) {
                     document.getElementById('error1').textContent = data.error;
-                } else {
-                    currentPhone = phone;
-                    pendingName = '';
-                    document.getElementById('phoneSent').textContent = phone;
-                    showStep(2);
-                    document.getElementById('codeInput').value = '';
-                    document.getElementById('codeInput').focus();
+                    return false;
                 }
+                document.getElementById('phoneSent').textContent = phone;
+                document.getElementById('codeInput').value = '';
+                document.getElementById('error3').textContent = '';
+                showStep(3);
+                document.getElementById('codeInput').focus();
+                return true;
             } catch (e) {
                 document.getElementById('error1').textContent = 'Failed to send code';
+                return false;
             }
-            document.getElementById('sendBtn').disabled = false;
-            document.getElementById('sendBtn').textContent = 'Send code';
         }
 
-        async function verify() {
-            var code = document.getElementById('codeInput').value.trim();
-            if (!code || code.length !== 6) {
-                document.getElementById('error2').textContent = 'Enter the 6-digit code';
+        async function loginWithPassword() {
+            var password = document.getElementById('passwordInput').value;
+            if (!password) {
+                document.getElementById('error2').textContent = 'Enter your password';
                 return;
             }
             document.getElementById('error2').textContent = '';
+            document.getElementById('loginBtn').disabled = true;
+            document.getElementById('loginBtn').textContent = 'Logging in...';
+
+            try {
+                var resp = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: currentPhone, password: password }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error2').textContent = data.error;
+                } else {
+                    saveAccount(currentPhone, data.name);
+                    window.location.href = '/app';
+                }
+            } catch (e) {
+                document.getElementById('error2').textContent = 'Login failed';
+            }
+            document.getElementById('loginBtn').disabled = false;
+            document.getElementById('loginBtn').textContent = 'Log in';
+        }
+
+        async function forgotPassword() {
+            document.getElementById('error2').textContent = '';
+            document.getElementById('loginBtn').disabled = true;
+            document.getElementById('loginBtn').textContent = 'Sending code...';
+
+            try {
+                var resp = await fetch('/auth/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: currentPhone }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error2').textContent = data.error;
+                } else {
+                    isForgotPasswordFlow = true;
+                    document.getElementById('phoneSent').textContent = currentPhone;
+                    document.getElementById('codeInput').value = '';
+                    document.getElementById('error3').textContent = '';
+                    showStep(3);
+                    document.getElementById('codeInput').focus();
+                }
+            } catch (e) {
+                document.getElementById('error2').textContent = 'Failed to send code';
+            }
+            document.getElementById('loginBtn').disabled = false;
+            document.getElementById('loginBtn').textContent = 'Log in';
+        }
+
+        async function resendCode() {
+            document.getElementById('error3').textContent = '';
+            if (isForgotPasswordFlow) {
+                await fetch('/auth/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: currentPhone }),
+                });
+            } else {
+                await sendSMSCode(currentPhone);
+            }
+        }
+
+        async function verifyCode() {
+            var code = document.getElementById('codeInput').value.trim();
+            if (!code || code.length !== 6) {
+                document.getElementById('error3').textContent = 'Enter the 6-digit code';
+                return;
+            }
+            document.getElementById('error3').textContent = '';
             document.getElementById('verifyBtn').disabled = true;
             document.getElementById('verifyBtn').textContent = 'Verifying...';
+
+            if (isForgotPasswordFlow) {
+                // Store code for password reset
+                verificationCode = code;
+                document.getElementById('resetPasswordInput').value = '';
+                document.getElementById('error6').textContent = '';
+                showStep(6);
+                document.getElementById('resetPasswordInput').focus();
+                document.getElementById('verifyBtn').disabled = false;
+                document.getElementById('verifyBtn').textContent = 'Verify';
+                return;
+            }
 
             try {
                 var resp = await fetch('/auth/verify', {
@@ -428,17 +562,22 @@
                 });
                 var data = await resp.json();
                 if (data.error) {
-                    document.getElementById('error2').textContent = data.error;
+                    document.getElementById('error3').textContent = data.error;
                 } else if (data.new_user) {
-                    showStep(3);
+                    // New user - go to name entry
+                    document.getElementById('nameInput').value = '';
+                    document.getElementById('error4').textContent = '';
+                    showStep(4);
                     document.getElementById('nameInput').focus();
                 } else {
-                    // Existing user - save account and redirect
-                    saveAccount(currentPhone, data.name);
-                    window.location.href = '/app';
+                    // Existing user without password - should set password
+                    document.getElementById('newPasswordInput').value = '';
+                    document.getElementById('error5').textContent = '';
+                    showStep(5);
+                    document.getElementById('newPasswordInput').focus();
                 }
             } catch (e) {
-                document.getElementById('error2').textContent = 'Verification failed';
+                document.getElementById('error3').textContent = 'Verification failed';
             }
             document.getElementById('verifyBtn').disabled = false;
             document.getElementById('verifyBtn').textContent = 'Verify';
@@ -447,10 +586,10 @@
         async function setName() {
             var name = document.getElementById('nameInput').value.trim();
             if (!name) {
-                document.getElementById('error3').textContent = 'Enter your name';
+                document.getElementById('error4').textContent = 'Enter your name';
                 return;
             }
-            document.getElementById('error3').textContent = '';
+            document.getElementById('error4').textContent = '';
             document.getElementById('nameBtn').disabled = true;
             document.getElementById('nameBtn').textContent = 'Saving...';
 
@@ -462,17 +601,92 @@
                 });
                 var data = await resp.json();
                 if (data.error) {
-                    document.getElementById('error3').textContent = data.error;
+                    document.getElementById('error4').textContent = data.error;
                 } else {
-                    // New user - save account and redirect
-                    saveAccount(currentPhone, name);
-                    window.location.href = '/app';
+                    pendingName = name;
+                    // Go to password setup
+                    document.getElementById('newPasswordInput').value = '';
+                    document.getElementById('error5').textContent = '';
+                    showStep(5);
+                    document.getElementById('newPasswordInput').focus();
                 }
             } catch (e) {
-                document.getElementById('error3').textContent = 'Failed to save';
+                document.getElementById('error4').textContent = 'Failed to save';
             }
             document.getElementById('nameBtn').disabled = false;
             document.getElementById('nameBtn').textContent = 'Continue';
+        }
+
+        async function setPassword() {
+            var password = document.getElementById('newPasswordInput').value;
+            if (!password) {
+                document.getElementById('error5').textContent = 'Enter a password';
+                return;
+            }
+            if (password.length < 6) {
+                document.getElementById('error5').textContent = 'Password must be at least 6 characters';
+                return;
+            }
+            document.getElementById('error5').textContent = '';
+            document.getElementById('setPasswordBtn').disabled = true;
+            document.getElementById('setPasswordBtn').textContent = 'Saving...';
+
+            try {
+                var resp = await fetch('/auth/set-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: password }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error5').textContent = data.error;
+                } else {
+                    saveAccount(currentPhone, pendingName);
+                    window.location.href = '/app';
+                }
+            } catch (e) {
+                document.getElementById('error5').textContent = 'Failed to save password';
+            }
+            document.getElementById('setPasswordBtn').disabled = false;
+            document.getElementById('setPasswordBtn').textContent = 'Continue';
+        }
+
+        async function resetPassword() {
+            var password = document.getElementById('resetPasswordInput').value;
+            if (!password) {
+                document.getElementById('error6').textContent = 'Enter a new password';
+                return;
+            }
+            if (password.length < 6) {
+                document.getElementById('error6').textContent = 'Password must be at least 6 characters';
+                return;
+            }
+            document.getElementById('error6').textContent = '';
+            document.getElementById('resetPasswordBtn').disabled = true;
+            document.getElementById('resetPasswordBtn').textContent = 'Resetting...';
+
+            try {
+                var resp = await fetch('/auth/reset-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        phone: currentPhone,
+                        code: verificationCode,
+                        password: password
+                    }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    document.getElementById('error6').textContent = data.error;
+                } else {
+                    saveAccount(currentPhone, data.name);
+                    window.location.href = '/app';
+                }
+            } catch (e) {
+                document.getElementById('error6').textContent = 'Failed to reset password';
+            }
+            document.getElementById('resetPasswordBtn').disabled = false;
+            document.getElementById('resetPasswordBtn').textContent = 'Reset password';
         }
 
         // Initialize on page load
@@ -486,9 +700,12 @@
             }
         })();
 
-        document.getElementById('phoneInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') sendCode(); });
-        document.getElementById('codeInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') verify(); });
+        document.getElementById('phoneInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') checkPhone(); });
+        document.getElementById('passwordInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') loginWithPassword(); });
+        document.getElementById('codeInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') verifyCode(); });
         document.getElementById('nameInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') setName(); });
+        document.getElementById('newPasswordInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') setPassword(); });
+        document.getElementById('resetPasswordInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') resetPassword(); });
     </script>
 </body>
 </html>

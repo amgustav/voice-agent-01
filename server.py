@@ -12,6 +12,7 @@ from twilio.rest import Client
 
 from core.auth import (
     add_user_contact,
+    check_user_password,
     check_verification_code,
     create_user,
     generate_verification_code,
@@ -19,9 +20,12 @@ from core.auth import (
     get_user_contacts,
     get_user_twilio_number,
     remove_user_contact,
+    set_user_password,
     set_user_twilio_number,
     store_verification_code,
     update_user_name,
+    user_exists,
+    user_has_password,
 )
 from core.contacts import fuzzy_match_contact, load_json, lookup_contact, normalize_phone
 from core.intent import parse_intent
@@ -208,6 +212,117 @@ def auth_set_name():
 
     create_user(phone, name)
     return jsonify({"status": "ok"})
+
+
+@app.route("/auth/check-user", methods=["POST"])
+def auth_check_user():
+    """Check if phone number is registered and has password."""
+    data = request.get_json()
+    phone = data.get("phone", "").strip() if data else ""
+    if not phone:
+        return jsonify({"error": "Phone number required"}), 400
+
+    phone = normalize_phone(phone)
+    exists = user_exists(phone)
+    has_password = user_has_password(phone) if exists else False
+
+    return jsonify({
+        "exists": exists,
+        "has_password": has_password,
+    })
+
+
+@app.route("/auth/login", methods=["POST"])
+def auth_login():
+    """Password login for existing users."""
+    data = request.get_json()
+    phone = data.get("phone", "").strip() if data else ""
+    password = data.get("password", "") if data else ""
+
+    if not phone or not password:
+        return jsonify({"error": "Phone and password required"}), 400
+
+    phone = normalize_phone(phone)
+    ok, err = check_user_password(phone, password)
+    if not ok:
+        return jsonify({"error": err}), 401
+
+    session.permanent = True
+    session["phone"] = phone
+    user = get_user(phone)
+    return jsonify({"status": "ok", "name": user["name"]})
+
+
+@app.route("/auth/set-password", methods=["POST"])
+def auth_set_password():
+    """Set password after SMS verification for new users."""
+    phone = session.get("phone")
+    if not phone:
+        return jsonify({"error": "Not authenticated"}), 401
+
+    data = request.get_json()
+    password = data.get("password", "") if data else ""
+    if not password:
+        return jsonify({"error": "Password required"}), 400
+    if len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters"}), 400
+
+    set_user_password(phone, password)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/auth/forgot-password", methods=["POST"])
+def auth_forgot_password():
+    """Send SMS code for password reset."""
+    data = request.get_json()
+    phone = data.get("phone", "").strip() if data else ""
+    if not phone:
+        return jsonify({"error": "Phone number required"}), 400
+
+    phone = normalize_phone(phone)
+    if not user_exists(phone):
+        return jsonify({"error": "No account found with this number"}), 404
+
+    code = generate_verification_code()
+    store_verification_code(phone, code)
+
+    twilio = _get_twilio()
+    twilio_number = _get_twilio_number()
+    try:
+        twilio.messages.create(
+            body=f"Your Seio password reset code is: {code}",
+            from_=twilio_number,
+            to=phone,
+        )
+    except Exception as e:
+        return jsonify({"error": f"Could not send SMS: {e}"}), 500
+
+    return jsonify({"status": "sent"})
+
+
+@app.route("/auth/reset-password", methods=["POST"])
+def auth_reset_password():
+    """Reset password after SMS verification."""
+    data = request.get_json()
+    phone = data.get("phone", "").strip() if data else ""
+    code = data.get("code", "").strip() if data else ""
+    password = data.get("password", "") if data else ""
+
+    if not phone or not code or not password:
+        return jsonify({"error": "Phone, code, and password required"}), 400
+    if len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters"}), 400
+
+    phone = normalize_phone(phone)
+    ok, err = check_verification_code(phone, code)
+    if not ok:
+        return jsonify({"error": err}), 400
+
+    set_user_password(phone, password)
+    session.permanent = True
+    session["phone"] = phone
+    user = get_user(phone)
+    return jsonify({"status": "ok", "name": user["name"]})
 
 
 @app.route("/logout")
