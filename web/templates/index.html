@@ -497,6 +497,50 @@
             color: rgba(180, 50, 50, 0.85);
             cursor: pointer;
         }
+
+        /* Spacebar hint */
+        .spacebar-hint {
+            margin-top: 20px;
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: #999;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .spacebar-hint .key {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px 8px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #666;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            min-width: 50px;
+        }
+
+        .spacebar-hint.active {
+            background: linear-gradient(135deg, rgba(255,107,53,0.15), rgba(255,20,147,0.15));
+            border-color: rgba(255,107,53,0.4);
+            color: #FF6B35;
+        }
+
+        .spacebar-hint.active .key {
+            background: linear-gradient(135deg, #FF6B35, #FF1493);
+            border-color: transparent;
+            color: white;
+            box-shadow: 0 2px 8px rgba(255,107,53,0.3);
+        }
     </style>
 </head>
 <body>
@@ -533,6 +577,11 @@
                 <line class="mic-stroke" x1="9" y1="22" x2="15" y2="22" stroke="url(#micGrad)" stroke-width="2" stroke-linecap="round"/>
             </svg>
         </button>
+
+        <div class="spacebar-hint" id="spacebarHint">
+            <span class="key">SPACE</span>
+            <span id="spacebarText">to speak</span>
+        </div>
 
         <div class="ephemeral">
             <div class="ephemeral-text" id="statusText"></div>
@@ -601,6 +650,8 @@
         const statusText = document.getElementById('statusText');
         const captionBar = document.getElementById('captionBar');
         const logContainer = document.getElementById('conversationLog');
+        const spacebarHint = document.getElementById('spacebarHint');
+        const spacebarText = document.getElementById('spacebarText');
 
         // --- Conversation log ---
         const conversationLog = [];
@@ -893,6 +944,7 @@
                     micBtn.className = 'mic-btn';
                     resetCaption();
                     showStatus('No speech detected', 2000);
+                    updateSpacebarHint();
                 }
             }, NO_SPEECH_MS);
 
@@ -1148,6 +1200,61 @@
         if (!localStorage.getItem('seio_tutorial_seen')) {
             showTutorial();
         }
+
+        // --- Spacebar trigger ---
+        function updateSpacebarHint() {
+            if (recording) {
+                spacebarHint.classList.add('active');
+                spacebarText.textContent = 'listening...';
+            } else {
+                spacebarHint.classList.remove('active');
+                spacebarText.textContent = 'to speak';
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            // Ignore if typing in an input field
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
+                return;
+            }
+            // Spacebar pressed
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                // Only trigger if not already recording and not speaking
+                if (!recording && !isSpeaking) {
+                    toggleRecording();
+                    updateSpacebarHint();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', function(e) {
+            // Ignore if typing in an input field
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
+                return;
+            }
+            // Spacebar released - stop recording if active
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                if (recording) {
+                    toggleRecording();
+                    updateSpacebarHint();
+                }
+            }
+        });
+
+        // Override mic button states to also update spacebar hint
+        const originalStartRecording = startRecording;
+        startRecording = async function() {
+            await originalStartRecording();
+            updateSpacebarHint();
+        };
+
+        const originalStopAndProcess = stopAndProcess;
+        stopAndProcess = async function() {
+            await originalStopAndProcess();
+            updateSpacebarHint();
+        };
     </script>
 </body>
 </html>
