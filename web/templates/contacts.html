@@ -56,9 +56,10 @@
         }
 
         .profile-wrapper {
-            position: absolute;
+            position: fixed;
+            top: calc(env(safe-area-inset-top, 20px) + 16px);
             right: 20px;
-            bottom: 0;
+            z-index: 200;
         }
 
         .profile-btn {
