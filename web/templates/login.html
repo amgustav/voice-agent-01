@@ -148,13 +148,108 @@
             text-decoration: none;
         }
 
+        .saved-accounts {
+            margin-bottom: 20px;
+        }
+
+        .saved-account {
+            display: flex;
+            align-items: center;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            background: #fff;
+            border: 1.5px solid #ddd;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .saved-account:hover {
+            border-color: #FF6B35;
+            background: #fff8f5;
+        }
+
+        .saved-account-info {
+            flex: 1;
+            text-align: left;
+        }
+
+        .saved-account-name {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .saved-account-phone {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        .saved-account-arrow {
+            color: #ccc;
+            font-size: 1.2rem;
+        }
+
+        .welcome-title {
+            font-size: 1.1rem;
+            font-weight: 400;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 20px 0;
+            color: #aaa;
+            font-size: 0.75rem;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #ddd;
+        }
+
+        .divider::before { margin-right: 12px; }
+        .divider::after { margin-left: 12px; }
+
+        .different-number-btn {
+            width: 100%;
+            padding: 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 12px;
+            background: transparent;
+            color: #666;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            cursor: pointer;
+            transition: border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .different-number-btn:hover {
+            border-color: #999;
+            color: #333;
+        }
+
     </style>
 </head>
 <body>
     <div class="brand"><span>Seio</span></div>
 
     <div class="auth-container">
-        <div id="step1" class="auth-step active">
+        <div id="step0" class="auth-step">
+            <p class="welcome-title">Welcome back</p>
+            <div class="saved-accounts" id="savedAccountsList"></div>
+            <div class="divider">or</div>
+            <button class="different-number-btn" onclick="showNewLogin()">Use a different number</button>
+        </div>
+
+        <div id="step1" class="auth-step">
             <p class="onboarding-text">Seio lets you text your friends using just your voice.<br>Speak &rarr; we send the text &rarr; hear their reply.</p>
             <p class="auth-label">Sign in with your phone number to get started</p>
             <input type="tel" class="auth-input" id="phoneInput" placeholder="+1 (555) 123-4567" autocomplete="tel">
@@ -180,15 +275,105 @@
 
     <script>
         let currentPhone = '';
+        let pendingName = '';
+
+        // Saved accounts management
+        function getSavedAccounts() {
+            try {
+                return JSON.parse(localStorage.getItem('seio_accounts') || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveAccount(phone, name) {
+            var accounts = getSavedAccounts();
+            // Remove existing entry for this phone
+            accounts = accounts.filter(function(a) { return a.phone !== phone; });
+            // Add at the beginning (most recent first)
+            accounts.unshift({ phone: phone, name: name });
+            localStorage.setItem('seio_accounts', JSON.stringify(accounts));
+        }
+
+        function maskPhone(phone) {
+            // Show first few and last 3 digits: +46•••••030
+            if (phone.length <= 6) return phone;
+            var start = phone.slice(0, 3);
+            var end = phone.slice(-3);
+            var middle = '•'.repeat(Math.min(phone.length - 6, 5));
+            return start + middle + end;
+        }
+
+        function renderSavedAccounts() {
+            var accounts = getSavedAccounts();
+            var container = document.getElementById('savedAccountsList');
+            container.innerHTML = '';
+            accounts.forEach(function(account) {
+                var div = document.createElement('div');
+                div.className = 'saved-account';
+                div.onclick = function() { loginWithAccount(account); };
+                div.innerHTML = '<div class="saved-account-info">' +
+                    '<div class="saved-account-name">' + escapeHtml(account.name) + '</div>' +
+                    '<div class="saved-account-phone">' + maskPhone(account.phone) + '</div>' +
+                    '</div>' +
+                    '<div class="saved-account-arrow">›</div>';
+                container.appendChild(div);
+            });
+        }
+
+        function escapeHtml(text) {
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
 
         function showStep(n) {
             document.querySelectorAll('.auth-step').forEach(function(el) { el.classList.remove('active'); });
             document.getElementById('step' + n).classList.add('active');
         }
 
-        function goBack() {
+        function showNewLogin() {
+            document.getElementById('phoneInput').value = '';
             document.getElementById('error1').textContent = '';
             showStep(1);
+            document.getElementById('phoneInput').focus();
+        }
+
+        function goBack() {
+            document.getElementById('error1').textContent = '';
+            var accounts = getSavedAccounts();
+            if (accounts.length > 0) {
+                showStep(0);
+            } else {
+                showStep(1);
+            }
+        }
+
+        async function loginWithAccount(account) {
+            currentPhone = account.phone;
+            pendingName = account.name;
+            document.getElementById('phoneSent').textContent = maskPhone(account.phone);
+
+            // Send verification code
+            try {
+                var resp = await fetch('/auth/send-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: account.phone }),
+                });
+                var data = await resp.json();
+                if (data.error) {
+                    // Show error on step 0 briefly, then go to step 1
+                    alert(data.error);
+                    showNewLogin();
+                } else {
+                    showStep(2);
+                    document.getElementById('codeInput').value = '';
+                    document.getElementById('codeInput').focus();
+                }
+            } catch (e) {
+                alert('Failed to send code');
+            }
         }
 
         async function sendCode() {
@@ -212,8 +397,10 @@
                     document.getElementById('error1').textContent = data.error;
                 } else {
                     currentPhone = phone;
+                    pendingName = '';
                     document.getElementById('phoneSent').textContent = phone;
                     showStep(2);
+                    document.getElementById('codeInput').value = '';
                     document.getElementById('codeInput').focus();
                 }
             } catch (e) {
@@ -246,6 +433,8 @@
                     showStep(3);
                     document.getElementById('nameInput').focus();
                 } else {
+                    // Existing user - save account and redirect
+                    saveAccount(currentPhone, data.name);
                     window.location.href = '/app';
                 }
             } catch (e) {
@@ -275,6 +464,8 @@
                 if (data.error) {
                     document.getElementById('error3').textContent = data.error;
                 } else {
+                    // New user - save account and redirect
+                    saveAccount(currentPhone, name);
                     window.location.href = '/app';
                 }
             } catch (e) {
@@ -283,6 +474,17 @@
             document.getElementById('nameBtn').disabled = false;
             document.getElementById('nameBtn').textContent = 'Continue';
         }
+
+        // Initialize on page load
+        (function init() {
+            var accounts = getSavedAccounts();
+            if (accounts.length > 0) {
+                renderSavedAccounts();
+                showStep(0);
+            } else {
+                showStep(1);
+            }
+        })();
 
         document.getElementById('phoneInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') sendCode(); });
         document.getElementById('codeInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') verify(); });
