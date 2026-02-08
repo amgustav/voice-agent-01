@@ -672,6 +672,35 @@
             opacity: 0.6;
             pointer-events: none;
         }
+
+        .suggestion-input {
+            width: 100%;
+            margin-top: 10px;
+            padding: 10px 14px;
+            border: 1px solid #e0e0e0;
+            border-radius: 20px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #333;
+            background: #fafafa;
+            outline: none;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .suggestion-input:focus {
+            border-color: rgba(107,159,255,0.5);
+            background: white;
+        }
+
+        .suggestion-input::placeholder {
+            color: #aaa;
+        }
+
+        .suggestion-input:disabled {
+            opacity: 0.6;
+            background: #f0f0f0;
+        }
     </style>
 </head>
 <body>
@@ -807,6 +836,7 @@
                     suggestionsHtml += '<button class="suggestion-pill" data-suggestion="' + escapeHtml(s) + '" data-sender="' + escapeHtml(sender) + '" data-notif-id="' + id + '">' + escapeHtml(s) + '</button>';
                 });
                 suggestionsHtml += '</div>';
+                suggestionsHtml += '<input type="text" class="suggestion-input" id="input-' + id + '" placeholder="Or type your own..." data-sender="' + escapeHtml(sender) + '" data-notif-id="' + id + '">';
             }
 
             toast.innerHTML =
@@ -834,6 +864,18 @@
                     handleSuggestionClick(pill);
                 };
             });
+
+            // Add enter handler to text input
+            const inputField = toast.querySelector('.suggestion-input');
+            if (inputField) {
+                inputField.onclick = function(e) { e.stopPropagation(); };
+                inputField.onkeydown = function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCustomInput(inputField);
+                    }
+                };
+            }
 
             // Trigger animation
             requestAnimationFrame(function() {
@@ -877,11 +919,13 @@
             pill.classList.add('sending');
             pill.textContent = 'Sending...';
 
-            // Hide other suggestions
+            // Hide other suggestions and input
             const container = pill.parentElement;
             container.querySelectorAll('.suggestion-pill').forEach(function(p) {
                 if (p !== pill) p.style.display = 'none';
             });
+            const inputField = container.parentElement.querySelector('.suggestion-input');
+            if (inputField) inputField.style.display = 'none';
 
             // Add to conversation log
             addLogEntry('user', 'Tell ' + sender + ' ' + suggestion);
@@ -902,6 +946,50 @@
                     showError(data.error);
                 } else {
                     addLogEntry('sent', { recipient: sender, message: suggestion });
+                    // Speak confirmation
+                    await speakText('Got it, telling ' + sender);
+                }
+            } catch (e) {
+                showError('Failed to send');
+            }
+
+            // Dismiss notification
+            dismissNotification(parseInt(notifId));
+            hideStatus();
+        }
+
+        async function handleCustomInput(inputField) {
+            const message = inputField.value.trim();
+            if (!message) return;
+
+            const sender = inputField.dataset.sender;
+            const notifId = inputField.dataset.notifId;
+
+            // Disable input and hide suggestions
+            inputField.disabled = true;
+            inputField.value = 'Sending...';
+            const suggestionsContainer = inputField.parentElement.querySelector('.suggestion-container');
+            if (suggestionsContainer) suggestionsContainer.style.display = 'none';
+
+            // Add to conversation log
+            addLogEntry('user', 'Tell ' + sender + ' ' + message);
+
+            // Show status
+            showStatus('Sending to ' + sender + '...');
+
+            try {
+                // Send the reply
+                const resp = await fetch('/reply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: sender, message: message }),
+                });
+                const data = await resp.json();
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    addLogEntry('sent', { recipient: sender, message: message });
                     // Speak confirmation
                     await speakText('Got it, telling ' + sender);
                 }
