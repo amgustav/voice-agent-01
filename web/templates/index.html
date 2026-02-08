@@ -1100,6 +1100,7 @@
 
         // --- Voice output ---
         async function speakText(text) {
+            console.log('[speakText] Speaking:', text);
             isSpeaking = true;
             micBtn.disabled = true;
             micBtn.className = 'mic-btn speaking';
@@ -1109,8 +1110,10 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ text }),
                 });
+                console.log('[speakText] /speak response:', resp.status);
                 if (resp.ok) {
                     const blob = await resp.blob();
+                    console.log('[speakText] Got audio blob, size:', blob.size);
                     const url = URL.createObjectURL(blob);
                     if (!persistentAudio) {
                         persistentAudio = new Audio();
@@ -1120,17 +1123,22 @@
                     persistentAudio.volume = 1.0;
                     await new Promise(resolve => {
                         persistentAudio.oncanplaythrough = resolve;
-                        persistentAudio.onerror = resolve;
+                        persistentAudio.onerror = (e) => { console.error('[speakText] Audio load error:', e); resolve(); };
                     });
+                    console.log('[speakText] Audio ready, playing...');
                     await new Promise(resolve => {
-                        persistentAudio.onended = () => setTimeout(resolve, 500);
-                        persistentAudio.onerror = () => resolve();
-                        persistentAudio.play().catch(() => resolve());
+                        persistentAudio.onended = () => { console.log('[speakText] Audio ended'); setTimeout(resolve, 500); };
+                        persistentAudio.onerror = (e) => { console.error('[speakText] Audio play error:', e); resolve(); };
+                        persistentAudio.play().then(() => {
+                            console.log('[speakText] Audio playing');
+                        }).catch((e) => { console.error('[speakText] Play failed:', e); resolve(); });
                     });
                     URL.revokeObjectURL(url);
+                } else {
+                    console.error('[speakText] /speak failed:', resp.status);
                 }
             } catch (e) {
-                console.error('Speak error:', e);
+                console.error('[speakText] Error:', e);
             }
             isSpeaking = false;
             micBtn.disabled = false;
@@ -1387,10 +1395,14 @@
                 const resp = await fetch('/replies');
                 const replies = await resp.json();
 
-                if (speakingReply || isSpeaking) return;
+                if (speakingReply || isSpeaking) {
+                    console.log('[loadReplies] Skipping - already speaking');
+                    return;
+                }
 
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
+                        console.log('[loadReplies] New reply:', reply);
                         spokenReplyIds.add(reply.id);
                         const senderName = reply.recipient || 'Someone';
                         const messageText = (reply.message || '').trim();
@@ -1401,6 +1413,7 @@
                         // Speak the reply
                         speakingReply = true;
                         const text = buildReplyText(reply);
+                        console.log('[loadReplies] Will speak:', text);
                         showStatus(senderName + ': ' + messageText);
 
                         // Show visual notification with reply input (stays for 15 seconds)
@@ -1418,6 +1431,7 @@
                 }
                 speakingReply = false;
             } catch (e) {
+                console.error('[loadReplies] Error:', e);
                 speakingReply = false;
             }
         }
