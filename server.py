@@ -151,6 +151,22 @@ def _get_twilio_number_for_recipient(recipient_phone):
     return os.getenv("TWILIO_PHONE_NUMBER")
 
 
+def _get_twilio_number_for_verification(user_phone):
+    """Select Twilio number for verification SMS, avoiding same from/to."""
+    sweden_number = normalize_phone(os.getenv("TWILIO_PHONE_NUMBER", ""))
+    us_number = normalize_phone(os.getenv("TWILIO_US_NUMBER", ""))
+    user_normalized = normalize_phone(user_phone)
+
+    # If user is logging in with a Twilio number, use the other one
+    if user_normalized == sweden_number:
+        return os.getenv("TWILIO_US_NUMBER", os.getenv("TWILIO_PHONE_NUMBER"))
+    if user_normalized == us_number:
+        return os.getenv("TWILIO_PHONE_NUMBER")
+
+    # Otherwise use normal logic
+    return _get_twilio_number()
+
+
 # --- Web interface routes ---
 
 
@@ -185,7 +201,7 @@ def auth_send_code():
     store_verification_code(phone, code)
 
     twilio = _get_twilio()
-    twilio_number = _get_twilio_number()
+    twilio_number = _get_twilio_number_for_verification(phone)
     try:
         twilio.messages.create(
             body=f"Your Seio code is: {code}",
@@ -308,7 +324,7 @@ def auth_forgot_password():
     store_verification_code(phone, code)
 
     twilio = _get_twilio()
-    twilio_number = _get_twilio_number()
+    twilio_number = _get_twilio_number_for_verification(phone)
     try:
         twilio.messages.create(
             body=f"Your Seio password reset code is: {code}",
