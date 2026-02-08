@@ -541,6 +541,99 @@
             color: white;
             box-shadow: 0 2px 8px rgba(255,107,53,0.3);
         }
+
+        /* Message notification toast */
+        .notification-container {
+            position: fixed;
+            bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .notification-toast {
+            background: white;
+            border-radius: 16px;
+            padding: 14px 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15), 0 2px 8px rgba(0,0,0,0.1);
+            max-width: 320px;
+            min-width: 200px;
+            pointer-events: auto;
+            cursor: pointer;
+            transform: translateX(120%);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            border-left: 4px solid;
+            border-image: linear-gradient(135deg, #6B9FFF, #A78BFA) 1;
+        }
+
+        .notification-toast.visible {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .notification-toast.dismissing {
+            transform: translateX(120%);
+            opacity: 0;
+            transition: transform 0.3s ease-in, opacity 0.2s ease;
+        }
+
+        .notification-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .notification-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6B9FFF, #A78BFA);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .notification-sender {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .notification-time {
+            font-size: 0.7rem;
+            color: #999;
+            margin-left: auto;
+        }
+
+        .notification-message {
+            font-size: 0.88rem;
+            font-weight: 400;
+            color: #555;
+            line-height: 1.45;
+            word-wrap: break-word;
+        }
+
+        .notification-toast:hover {
+            box-shadow: 0 12px 40px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.12);
+        }
+
+        @keyframes notificationPulse {
+            0%, 100% { box-shadow: 0 8px 32px rgba(0,0,0,0.15), 0 2px 8px rgba(0,0,0,0.1); }
+            50% { box-shadow: 0 8px 32px rgba(107, 159, 255, 0.3), 0 2px 8px rgba(167, 139, 250, 0.2); }
+        }
+
+        .notification-toast.visible {
+            animation: notificationPulse 2s ease-in-out 1;
+        }
     </style>
 </head>
 <body>
@@ -619,6 +712,9 @@
         </div>
     </div>
 
+    <!-- Message notification container -->
+    <div class="notification-container" id="notificationContainer"></div>
+
     <script>
         // --- State ---
         let audioCtx = null;
@@ -652,6 +748,68 @@
         const logContainer = document.getElementById('conversationLog');
         const spacebarHint = document.getElementById('spacebarHint');
         const spacebarText = document.getElementById('spacebarText');
+        const notificationContainer = document.getElementById('notificationContainer');
+
+        // --- Notification toasts ---
+        let notificationId = 0;
+
+        function showNotification(sender, message, duration = 5000) {
+            const id = ++notificationId;
+            const initial = sender.charAt(0).toUpperCase();
+
+            const toast = document.createElement('div');
+            toast.className = 'notification-toast';
+            toast.id = 'notification-' + id;
+            toast.innerHTML =
+                '<div class="notification-header">' +
+                    '<div class="notification-avatar">' + initial + '</div>' +
+                    '<span class="notification-sender">' + escapeHtml(sender) + '</span>' +
+                    '<span class="notification-time">now</span>' +
+                '</div>' +
+                '<div class="notification-message">' + escapeHtml(message) + '</div>';
+
+            toast.onclick = function() {
+                dismissNotification(id);
+            };
+
+            notificationContainer.appendChild(toast);
+
+            // Trigger animation
+            requestAnimationFrame(function() {
+                requestAnimationFrame(function() {
+                    toast.classList.add('visible');
+                });
+            });
+
+            // Auto-dismiss after duration
+            if (duration > 0) {
+                setTimeout(function() {
+                    dismissNotification(id);
+                }, duration);
+            }
+
+            return id;
+        }
+
+        function dismissNotification(id) {
+            const toast = document.getElementById('notification-' + id);
+            if (!toast) return;
+
+            toast.classList.remove('visible');
+            toast.classList.add('dismissing');
+
+            setTimeout(function() {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
 
         // --- Conversation log ---
         const conversationLog = [];
@@ -1129,12 +1287,22 @@
                 for (const reply of replies) {
                     if (!spokenReplyIds.has(reply.id)) {
                         spokenReplyIds.add(reply.id);
-                        addLogEntry('reply', { name: reply.recipient, message: (reply.message || '').trim() });
+                        const senderName = reply.recipient || 'Someone';
+                        const messageText = (reply.message || '').trim();
+
+                        // Add to conversation log
+                        addLogEntry('reply', { name: senderName, message: messageText });
+
+                        // Show visual notification (stays for 6 seconds or until dismissed)
+                        showNotification(senderName, messageText, 6000);
+
+                        // Speak the reply
                         speakingReply = true;
                         const text = buildReplyText(reply);
-                        // Show reply text while speaking
-                        showStatus(reply.recipient + ': ' + (reply.message || '').trim());
+                        showStatus(senderName + ': ' + messageText);
                         await speakText(text);
+
+                        // Mark as spoken on server
                         fetch('/mark-spoken', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
