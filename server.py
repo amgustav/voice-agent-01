@@ -147,10 +147,21 @@ def _get_twilio_se_number():
 
 
 def _get_twilio_number_for_recipient(recipient_phone):
-    """Select Twilio number based on recipient's country code."""
+    """Select Twilio number to send FROM based on recipient."""
+    us_number = _get_twilio_us_number()
+    se_number = _get_twilio_se_number()
+    recipient_normalized = normalize_phone(recipient_phone)
+
+    # If sending TO one of our Twilio numbers, use the OTHER one
+    if recipient_normalized == normalize_phone(us_number or ""):
+        return se_number
+    if recipient_normalized == normalize_phone(se_number or ""):
+        return us_number
+
+    # Otherwise, pick by country code
     if recipient_phone.startswith("+1"):
-        return _get_twilio_us_number()
-    return _get_twilio_se_number()
+        return us_number
+    return se_number
 
 
 def _get_twilio_number_for_verification(user_phone):
