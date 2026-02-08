@@ -110,8 +110,19 @@ def expand_abbreviations(text):
 
 
 app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
-app.secret_key = os.getenv("SECRET_KEY", secrets.token_hex(32))
+
+# Session configuration
+secret_key = os.getenv("SECRET_KEY")
+if not secret_key:
+    print("WARNING: SECRET_KEY not set! Sessions will not persist across restarts.")
+    secret_key = secrets.token_hex(32)
+app.secret_key = secret_key
 app.permanent_session_lifetime = timedelta(days=30)
+
+# Cookie settings for production (HTTPS)
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("FLASK_ENV") == "production" or os.getenv("RAILWAY_ENVIRONMENT") is not None
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 def _get_claude():
@@ -202,8 +213,8 @@ def auth_verify():
     session["phone"] = phone
     user = get_user(phone)
     if user:
-        return jsonify({"status": "ok", "new_user": False, "name": user["name"]})
-    return jsonify({"status": "ok", "new_user": True})
+        return jsonify({"status": "ok", "new_user": False, "name": user["name"], "phone": phone})
+    return jsonify({"status": "ok", "new_user": True, "phone": phone})
 
 
 @app.route("/auth/set-name", methods=["POST"])
@@ -257,7 +268,7 @@ def auth_login():
     session.permanent = True
     session["phone"] = phone
     user = get_user(phone)
-    return jsonify({"status": "ok", "name": user["name"]})
+    return jsonify({"status": "ok", "name": user["name"], "phone": phone})
 
 
 @app.route("/auth/set-password", methods=["POST"])
@@ -275,7 +286,8 @@ def auth_set_password():
         return jsonify({"error": "Password must be at least 6 characters"}), 400
 
     set_user_password(phone, password)
-    return jsonify({"status": "ok"})
+    user = get_user(phone)
+    return jsonify({"status": "ok", "phone": phone, "name": user.get("name", "")})
 
 
 @app.route("/auth/forgot-password", methods=["POST"])
@@ -329,7 +341,7 @@ def auth_reset_password():
     session.permanent = True
     session["phone"] = phone
     user = get_user(phone)
-    return jsonify({"status": "ok", "name": user["name"]})
+    return jsonify({"status": "ok", "name": user["name"], "phone": phone})
 
 
 @app.route("/logout")

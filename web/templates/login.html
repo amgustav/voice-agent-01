@@ -527,7 +527,10 @@
                 if (data.error) {
                     document.getElementById('error2').textContent = data.error;
                 } else {
-                    saveAccount(currentPhone, data.name);
+                    // Use normalized phone from server for consistency
+                    var savedPhone = data.phone || currentPhone;
+                    currentPhone = savedPhone;
+                    saveAccount(savedPhone, data.name);
                     window.location.href = '/app';
                 }
             } catch (e) {
@@ -610,22 +613,28 @@
                 var data = await resp.json();
                 if (data.error) {
                     document.getElementById('error3').textContent = data.error;
-                } else if (data.new_user) {
-                    // New user - go to name entry
-                    document.getElementById('nameInput').value = '';
-                    document.getElementById('error4').textContent = '';
-                    showStep(4);
-                    document.getElementById('nameInput').focus();
                 } else {
-                    // Existing user without password - should set password
-                    // Update pendingName from server in case it changed
-                    if (data.name) {
-                        pendingName = data.name;
+                    // Update currentPhone with normalized version from server
+                    if (data.phone) {
+                        currentPhone = data.phone;
                     }
-                    document.getElementById('newPasswordInput').value = '';
-                    document.getElementById('error5').textContent = '';
-                    showStep(5);
-                    document.getElementById('newPasswordInput').focus();
+                    if (data.new_user) {
+                        // New user - go to name entry
+                        document.getElementById('nameInput').value = '';
+                        document.getElementById('error4').textContent = '';
+                        showStep(4);
+                        document.getElementById('nameInput').focus();
+                    } else {
+                        // Existing user without password - should set password
+                        // Update pendingName from server in case it changed
+                        if (data.name) {
+                            pendingName = data.name;
+                        }
+                        document.getElementById('newPasswordInput').value = '';
+                        document.getElementById('error5').textContent = '';
+                        showStep(5);
+                        document.getElementById('newPasswordInput').focus();
+                    }
                 }
             } catch (e) {
                 document.getElementById('error3').textContent = 'Verification failed';
@@ -692,7 +701,10 @@
                 if (data.error) {
                     document.getElementById('error5').textContent = data.error;
                 } else {
-                    saveAccount(currentPhone, pendingName);
+                    // Use normalized phone from server for consistency
+                    var savedPhone = data.phone || currentPhone;
+                    var savedName = data.name || pendingName;
+                    saveAccount(savedPhone, savedName);
                     window.location.href = '/app';
                 }
             } catch (e) {
@@ -730,7 +742,9 @@
                 if (data.error) {
                     document.getElementById('error6').textContent = data.error;
                 } else {
-                    saveAccount(currentPhone, data.name);
+                    // Use normalized phone from server for consistency
+                    var savedPhone = data.phone || currentPhone;
+                    saveAccount(savedPhone, data.name);
                     window.location.href = '/app';
                 }
             } catch (e) {
