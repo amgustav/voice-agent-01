@@ -42,6 +42,7 @@ from core.replies import (
     mark_reply_spoken,
     store_reply,
 )
+from core.message_tracking import lookup_sender_by_twilio_number, track_message
 from core.transcription import transcribe_wav_bytes
 
 load_dotenv()
@@ -584,7 +585,10 @@ def process_command():
         reply_text = generate_reply(claude, voice_profile, message_text)
         try:
             twilio_number = _get_twilio_number_for_recipient(phone)
-            send_sms(twilio, twilio_number, phone, reply_text)
+            message_sid = send_sms(twilio, twilio_number, phone, reply_text)
+            user = get_user(user_phone)
+            user_name = user.get("name", "") if user else ""
+            track_message(message_sid, user_phone, user_name, phone, twilio_number)
             save_context(matched, reply_text, message_type="reply",
                          user_phone=user_phone, recipient_phone=phone)
             return jsonify({
@@ -618,7 +622,10 @@ def process_command():
         phone = contacts[matched]
         try:
             twilio_number = _get_twilio_number_for_recipient(phone)
-            send_sms(twilio, twilio_number, phone, message)
+            message_sid = send_sms(twilio, twilio_number, phone, message)
+            user = get_user(user_phone)
+            user_name = user.get("name", "") if user else ""
+            track_message(message_sid, user_phone, user_name, phone, twilio_number)
             save_context(matched, message, message_type="invite",
                          event=intent.get("event"), time=intent.get("time"),
                          user_phone=user_phone, recipient_phone=phone)
@@ -711,7 +718,10 @@ def send_reply():
 
     try:
         twilio_number = _get_twilio_number_for_recipient(phone)
-        send_sms(twilio, twilio_number, phone, reply_text)
+        message_sid = send_sms(twilio, twilio_number, phone, reply_text)
+        user = get_user(user_phone)
+        user_name = user.get("name", "") if user else ""
+        track_message(message_sid, user_phone, user_name, phone, twilio_number)
         save_context(matched, reply_text, message_type="reply",
                      user_phone=user_phone, recipient_phone=phone)
         return jsonify({
@@ -747,6 +757,15 @@ def save_context_endpoint():
     return {"status": "ok"}, 200
 
 
+def _is_twilio_number(phone):
+    """Check if a phone number is one of our Twilio numbers."""
+    twilio_numbers = [
+        normalize_phone(os.getenv("TWILIO_PHONE_NUMBER", "")),
+        normalize_phone(os.getenv("TWILIO_US_NUMBER", "")),
+    ]
+    return normalize_phone(phone) in twilio_numbers
+
+
 @app.route("/webhook", methods=["POST"])
 def webhook():
     """Handle incoming SMS from Twilio."""
@@ -764,10 +783,21 @@ def webhook():
     display_name = sender
     context = None
 
+    # Check if sender is a Twilio number (message sent through Seio by another user)
+    # This handles the case where a Seio user sends a message that the recipient
+    # then replies to - we need to find the original sender
+    if _is_twilio_number(sender_normalized):
+        # Look up who originally sent a message TO this recipient FROM this Twilio number
+        tracking_info = lookup_sender_by_twilio_number(sender_normalized, to_normalized)
+        if tracking_info:
+            user_phone = tracking_info.get("from_user_phone")
+            display_name = tracking_info.get("from_user_name", sender)
+            print(f"[webhook] Found original sender via tracking: {display_name} ({user_phone})")
+
     # PRIMARY: Find user whose phone matches the TO number
     # This is the Seio user who should receive this message
     users = load_users()
-    if to_normalized in users:
+    if not user_phone and to_normalized in users:
         user_phone = to_normalized
         print(f"[webhook] Found recipient user by TO number: {user_phone}")
 
