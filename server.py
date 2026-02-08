@@ -132,10 +132,10 @@ def _get_claude():
 
 
 def _get_twilio():
-    return Client(
-        os.getenv("TWILIO_ACCOUNT_SID"),
-        os.getenv("TWILIO_AUTH_TOKEN"),
-    )
+    account_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    auth_token = os.getenv("TWILIO_AUTH_TOKEN")
+    print(f"[twilio] Initializing client with SID: {account_sid[:10]}... (token: {'set' if auth_token else 'NOT SET'})")
+    return Client(account_sid, auth_token)
 
 
 def _get_twilio_us_number():
@@ -152,15 +152,22 @@ def _get_twilio_number_for_recipient(recipient_phone):
     se_number = _get_twilio_se_number()
     recipient_normalized = normalize_phone(recipient_phone)
 
+    print(f"[twilio] Selecting FROM number for recipient: {recipient_phone}")
+    print(f"[twilio] US number: {us_number}, SE number: {se_number}")
+
     # If sending TO one of our Twilio numbers, use the OTHER one
     if recipient_normalized == normalize_phone(us_number or ""):
+        print(f"[twilio] Recipient is US Twilio, using SE: {se_number}")
         return se_number
     if recipient_normalized == normalize_phone(se_number or ""):
+        print(f"[twilio] Recipient is SE Twilio, using US: {us_number}")
         return us_number
 
     # Otherwise, pick by country code
     if recipient_phone.startswith("+1"):
+        print(f"[twilio] Recipient is +1, using US: {us_number}")
         return us_number
+    print(f"[twilio] Recipient is non-US, using SE: {se_number}")
     return se_number
 
 

@@ -58,12 +58,19 @@ def generate_reply(client, voice_profile, message_intent):
 
 def send_sms(twilio_client, from_number, to_number, body):
     """Send an SMS via Twilio. Returns the message SID."""
-    message = twilio_client.messages.create(
-        body=body,
-        from_=from_number,
-        to=to_number,
-    )
-    return message.sid
+    print(f"[send_sms] Sending FROM: {from_number} TO: {to_number}")
+    print(f"[send_sms] Body: {body[:50]}...")
+    try:
+        message = twilio_client.messages.create(
+            body=body,
+            from_=from_number,
+            to=to_number,
+        )
+        print(f"[send_sms] Success! SID: {message.sid}")
+        return message.sid
+    except Exception as e:
+        print(f"[send_sms] ERROR: {e}")
+        raise
 
 
 # --- Context persistence ---
