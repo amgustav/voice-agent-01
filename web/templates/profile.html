@@ -257,12 +257,6 @@
             <input type="text" class="field-input readonly" value="{{ user_phone }}" readonly>
         </div>
 
-        <div class="field-group">
-            <div class="field-label">Twilio Number</div>
-            <input type="tel" class="field-input" id="twilioInput" placeholder="+1234567890">
-            <div class="field-hint">Your Twilio phone number for sending messages</div>
-        </div>
-
         <button class="save-btn" id="saveBtn" onclick="saveProfile()">Save</button>
         <div class="save-msg" id="saveMsg"></div>
     </div>
@@ -278,21 +272,8 @@
             }
         });
 
-        async function loadTwilioNumber() {
-            try {
-                var resp = await fetch('/api/profile/twilio-number');
-                var data = await resp.json();
-                if (data.twilio_number) {
-                    document.getElementById('twilioInput').value = data.twilio_number;
-                }
-            } catch(e) {}
-        }
-
-        loadTwilioNumber();
-
         async function saveProfile() {
             var name = document.getElementById('nameInput').value.trim();
-            var twilioNum = document.getElementById('twilioInput').value.trim();
             if (!name) return;
             document.getElementById('saveBtn').disabled = true;
             document.getElementById('saveBtn').textContent = 'Saving...';
@@ -313,22 +294,6 @@
                     return;
                 }
 
-                if (twilioNum) {
-                    var resp2 = await fetch('/api/profile/twilio-number', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({twilio_number: twilioNum})
-                    });
-                    var data2 = await resp2.json();
-                    if (data2.error) {
-                        document.getElementById('saveMsg').style.color = '#e53e3e';
-                        document.getElementById('saveMsg').textContent = data2.error;
-                        document.getElementById('saveBtn').disabled = false;
-                        document.getElementById('saveBtn').textContent = 'Save';
-                        return;
-                    }
-                }
-
                 document.getElementById('saveMsg').style.color = '#4CAF50';
                 document.getElementById('saveMsg').textContent = 'Saved';
                 document.getElementById('profileBtn').textContent = name[0].toUpperCase();
@@ -343,10 +308,6 @@
         }
 
         document.getElementById('nameInput').addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') saveProfile();
-        });
-
-        document.getElementById('twilioInput').addEventListener('keydown', function(e) {
             if (e.key === 'Enter') saveProfile();
         });
     </script>

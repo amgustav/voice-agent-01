@@ -18,10 +18,8 @@ from core.auth import (
     generate_verification_code,
     get_user,
     get_user_contacts,
-    get_user_twilio_number,
     remove_user_contact,
     set_user_password,
-    set_user_twilio_number,
     store_verification_code,
     update_user_name,
     user_exists,
@@ -128,6 +126,15 @@ def _get_twilio():
 
 
 def _get_twilio_number():
+    return os.getenv("TWILIO_PHONE_NUMBER")
+
+
+def _get_twilio_number_for_recipient(recipient_phone):
+    """Select Twilio number based on recipient's country code."""
+    if recipient_phone.startswith("+1"):
+        # US/Canada - use US number
+        return os.getenv("TWILIO_US_NUMBER", os.getenv("TWILIO_PHONE_NUMBER"))
+    # Default to Sweden number for +46 and all other countries
     return os.getenv("TWILIO_PHONE_NUMBER")
 
 
@@ -368,28 +375,6 @@ def api_update_profile():
     return jsonify({"status": "ok"})
 
 
-@app.route("/api/profile/twilio-number", methods=["GET"])
-def api_get_twilio_number():
-    phone = session.get("phone")
-    if not phone:
-        return jsonify({"error": "not authenticated"}), 401
-    twilio_number = get_user_twilio_number(phone)
-    return jsonify({"twilio_number": twilio_number})
-
-
-@app.route("/api/profile/twilio-number", methods=["POST"])
-def api_set_twilio_number():
-    phone = session.get("phone")
-    if not phone:
-        return jsonify({"error": "not authenticated"}), 401
-    data = request.get_json()
-    twilio_number = data.get("twilio_number", "").strip() if data else ""
-    if not twilio_number:
-        return jsonify({"error": "Twilio number required"}), 400
-    set_user_twilio_number(phone, twilio_number)
-    return jsonify({"status": "ok"})
-
-
 @app.route("/api/contacts", methods=["GET"])
 def api_list_contacts():
     phone = session.get("phone")
@@ -526,7 +511,6 @@ def process_command():
     voice_profile = load_json("voice_profile.json")
     claude = _get_claude()
     twilio = _get_twilio()
-    twilio_number = get_user_twilio_number(user_phone)
 
     try:
         intent = parse_intent(text, list(contacts.keys()))
@@ -566,8 +550,6 @@ def process_command():
         return jsonify({"status": "ok", "type": "contact_management", "confirmation": confirmation})
 
     elif intent_type == "REPLY":
-        if not twilio_number:
-            return jsonify({"error": "Set your Twilio number in your profile before sending messages."}), 400
         name = intent.get("recipient")
         message_text = intent.get("message", "")
         if not name or not message_text:
@@ -588,6 +570,7 @@ def process_command():
         phone = contacts[matched]
         reply_text = generate_reply(claude, voice_profile, message_text)
         try:
+            twilio_number = _get_twilio_number_for_recipient(phone)
             send_sms(twilio, twilio_number, phone, reply_text)
             save_context(matched, reply_text, message_type="reply")
             return jsonify({
@@ -601,8 +584,6 @@ def process_command():
             return jsonify({"error": f"failed to send: {e}"}), 500
 
     elif intent_type == "INVITE":
-        if not twilio_number:
-            return jsonify({"error": "Set your Twilio number in your profile before sending messages."}), 400
         name = intent.get("recipient")
         if not name:
             return jsonify({"error": "I didn't catch who you want to message. Try 'Ask [name] about [something]'."}), 400
@@ -622,6 +603,7 @@ def process_command():
         message = generate_message(claude, voice_profile, intent)
         phone = contacts[matched]
         try:
+            twilio_number = _get_twilio_number_for_recipient(phone)
             send_sms(twilio, twilio_number, phone, message)
             save_context(matched, message, message_type="invite",
                          event=intent.get("event"), time=intent.get("time"))
@@ -698,9 +680,6 @@ def send_reply():
     voice_profile = load_json("voice_profile.json")
     claude = _get_claude()
     twilio = _get_twilio()
-    twilio_number = get_user_twilio_number(user_phone)
-    if not twilio_number:
-        return jsonify({"error": "Set your Twilio number in your profile before sending messages."}), 400
 
     matched = fuzzy_match_contact(name, contacts)
     if not matched:
@@ -710,6 +689,7 @@ def send_reply():
     reply_text = generate_reply(claude, voice_profile, message_intent)
 
     try:
+        twilio_number = _get_twilio_number_for_recipient(phone)
         send_sms(twilio, twilio_number, phone, reply_text)
         save_context(matched, reply_text, message_type="reply")
         return jsonify({
