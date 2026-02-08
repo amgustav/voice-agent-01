@@ -386,14 +386,61 @@
             }
         }
 
+        function removeSavedAccount(phone) {
+            var accounts = getSavedAccounts();
+            accounts = accounts.filter(function(a) { return a.phone !== phone; });
+            localStorage.setItem('seio_accounts', JSON.stringify(accounts));
+        }
+
         async function loginWithSavedAccount(account) {
             currentPhone = account.phone;
             pendingName = account.name;
-            document.getElementById('passwordPhoneDisplay').textContent = maskPhone(account.phone);
-            document.getElementById('passwordInput').value = '';
-            document.getElementById('error2').textContent = '';
-            showStep(2);
-            document.getElementById('passwordInput').focus();
+
+            // Check if user exists and has password before showing password screen
+            try {
+                var resp = await fetch('/auth/check-user', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: account.phone }),
+                });
+                var data = await resp.json();
+
+                if (!data.exists) {
+                    // User not in users.json - remove from localStorage and show message
+                    removeSavedAccount(account.phone);
+                    renderSavedAccounts();
+                    var accounts = getSavedAccounts();
+                    if (accounts.length > 0) {
+                        showStep(0);
+                    } else {
+                        showStep(1);
+                    }
+                    document.getElementById('error1').textContent = 'Account not found. Please sign up again.';
+                    return;
+                }
+
+                if (!data.has_password) {
+                    // User exists but no password - send SMS code to set one
+                    isForgotPasswordFlow = false;
+                    var sent = await sendSMSCode(account.phone);
+                    if (!sent) {
+                        // Error already shown by sendSMSCode
+                        return;
+                    }
+                    // After verification, they'll go to step 5 to set password
+                    return;
+                }
+
+                // User exists and has password - show password entry
+                document.getElementById('passwordPhoneDisplay').textContent = maskPhone(account.phone);
+                document.getElementById('passwordInput').value = '';
+                document.getElementById('error2').textContent = '';
+                showStep(2);
+                document.getElementById('passwordInput').focus();
+            } catch (e) {
+                document.getElementById('error1').textContent = 'Connection failed';
+                showStep(1);
+            }
         }
 
         async function checkPhone() {
@@ -571,6 +618,10 @@
                     document.getElementById('nameInput').focus();
                 } else {
                     // Existing user without password - should set password
+                    // Update pendingName from server in case it changed
+                    if (data.name) {
+                        pendingName = data.name;
+                    }
                     document.getElementById('newPasswordInput').value = '';
                     document.getElementById('error5').textContent = '';
                     showStep(5);
