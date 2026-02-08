@@ -739,47 +739,6 @@ def get_replies():
     return jsonify(replies)
 
 
-@app.route("/api/suggestions", methods=["POST"])
-def get_suggestions():
-    """Generate quick reply suggestions for an incoming message."""
-    user_phone = session.get("phone")
-    if not user_phone:
-        return jsonify({"error": "not authenticated"}), 401
-
-    data = request.get_json()
-    sender = data.get("sender", "").strip()
-    message = data.get("message", "").strip()
-
-    if not sender or not message:
-        return jsonify({"suggestions": []})
-
-    claude = _get_claude()
-    try:
-        response = claude.messages.create(
-            model="claude-sonnet-4-5-20250929",
-            max_tokens=150,
-            system=(
-                "Generate 4 short, casual reply suggestions for an incoming text message. "
-                "Each suggestion should be 2-5 words max, like quick text replies. "
-                "Make them natural, varied (mix of positive, negative, clarifying, and casual). "
-                "Return ONLY a JSON array of 4 strings, no explanation. "
-                "Example: [\"Yeah sounds good\", \"Can't today\", \"What time?\", \"Let me check\"]"
-            ),
-            messages=[{"role": "user", "content": f"Message from {sender}: \"{message}\""}],
-        )
-        raw = response.content[0].text.strip()
-        # Parse JSON array
-        import json as json_module
-        suggestions = json_module.loads(raw)
-        if isinstance(suggestions, list) and len(suggestions) >= 3:
-            return jsonify({"suggestions": suggestions[:4]})
-    except Exception as e:
-        print(f"[suggestions] Error generating suggestions: {e}")
-
-    # Fallback suggestions
-    return jsonify({"suggestions": ["Sounds good", "Can't right now", "What time?", "Let me check"]})
-
-
 @app.route("/reply", methods=["POST"])
 def send_reply():
     user_phone = session.get("phone")
