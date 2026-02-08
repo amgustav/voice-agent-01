@@ -224,13 +224,19 @@ def auth_send_code():
 
     twilio = _get_twilio()
     twilio_number = _get_twilio_number_for_verification(phone)
+    print(f"[send-code] Sending verification to {phone} from {twilio_number}")
     try:
-        twilio.messages.create(
+        message = twilio.messages.create(
             body=f"Your Seio code is: {code}",
             from_=twilio_number,
             to=phone,
         )
+        print(f"[send-code] SMS sent successfully: {message.sid}")
     except Exception as e:
+        print(f"[send-code] ERROR sending SMS: {str(e)}")
+        print(f"[send-code] FROM: {twilio_number}, TO: {phone}")
+        import traceback
+        traceback.print_exc()
         return jsonify({"error": f"Could not send SMS: {e}"}), 500
 
     return jsonify({"status": "sent"})
