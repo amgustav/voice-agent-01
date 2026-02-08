@@ -18,6 +18,7 @@ from core.auth import (
     generate_verification_code,
     get_user,
     get_user_contacts,
+    load_users,
     remove_user_contact,
     set_user_password,
     store_verification_code,
@@ -584,7 +585,8 @@ def process_command():
         try:
             twilio_number = _get_twilio_number_for_recipient(phone)
             send_sms(twilio, twilio_number, phone, reply_text)
-            save_context(matched, reply_text, message_type="reply")
+            save_context(matched, reply_text, message_type="reply",
+                         user_phone=user_phone, recipient_phone=phone)
             return jsonify({
                 "status": "sent",
                 "type": "reply",
@@ -618,7 +620,8 @@ def process_command():
             twilio_number = _get_twilio_number_for_recipient(phone)
             send_sms(twilio, twilio_number, phone, message)
             save_context(matched, message, message_type="invite",
-                         event=intent.get("event"), time=intent.get("time"))
+                         event=intent.get("event"), time=intent.get("time"),
+                         user_phone=user_phone, recipient_phone=phone)
             return jsonify({
                 "status": "sent",
                 "type": "command",
@@ -671,7 +674,13 @@ def process_command():
 
 @app.route("/replies", methods=["GET"])
 def get_replies():
-    replies = load_replies()
+    """Get unspoken replies for the logged-in user."""
+    user_phone = session.get("phone")
+    if not user_phone:
+        return jsonify([])  # No user logged in, return empty
+
+    # Get unspoken replies for this user
+    replies = get_unspoken_replies(user_phone)
     return jsonify(replies)
 
 
@@ -703,7 +712,8 @@ def send_reply():
     try:
         twilio_number = _get_twilio_number_for_recipient(phone)
         send_sms(twilio, twilio_number, phone, reply_text)
-        save_context(matched, reply_text, message_type="reply")
+        save_context(matched, reply_text, message_type="reply",
+                     user_phone=user_phone, recipient_phone=phone)
         return jsonify({
             "status": "sent",
             "recipient": matched,
@@ -730,6 +740,8 @@ def save_context_endpoint():
         message_type=data.get("message_type", "invite"),
         event=data.get("event"),
         time=data.get("time"),
+        user_phone=data.get("user_phone"),
+        recipient_phone=data.get("recipient_phone"),
     )
     print(f"[save-context] Saved context for {data['recipient']}: event={data.get('event')}, time={data.get('time')}")
     return {"status": "ok"}, 200
@@ -737,53 +749,54 @@ def save_context_endpoint():
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
-    sender = request.form.get("From", "")
+    """Handle incoming SMS from Twilio."""
+    sender = request.form.get("From", "")  # Who sent the SMS
+    to_number = request.form.get("To", "")  # Which Twilio number received it
     body = request.form.get("Body", "")
 
-    contacts = load_json("contacts.json")
-    name = lookup_contact(sender, contacts)
-    display_name = name if name else sender
+    print(f"[webhook] Incoming SMS from {sender} to {to_number}: {body}")
 
-    context = get_recent_context(name) if name else None
+    # Normalize the sender phone for lookup
+    sender_normalized = normalize_phone(sender)
+
+    # Try to find context by sender's phone number
+    # This tells us which Seio user sent a message to this person
+    context = get_recent_context(sender_normalized)
+
+    user_phone = None
+    display_name = sender
 
     if context:
-        print(f"[webhook] Found context for {display_name}: event={context.get('event')}, time={context.get('time')}")
+        # We found context - this is a reply to a message sent by a Seio user
+        user_phone = context.get("user_phone")
+        display_name = context.get("recipient_name", sender)
+        print(f"[webhook] Found context for {display_name} (user: {user_phone}): event={context.get('event')}, time={context.get('time')}")
     else:
-        print(f"[webhook] No context found for {display_name}")
+        # No context - try to find user by looking up who has this sender as a contact
+        # Check all users to find one who has this phone in their contacts
+        users = load_users()
+        for phone, user_data in users.items():
+            contacts = user_data.get("contacts", {})
+            for contact_name, contact_phone in contacts.items():
+                if normalize_phone(contact_phone) == sender_normalized:
+                    user_phone = phone
+                    display_name = contact_name.capitalize()
+                    print(f"[webhook] Found sender {display_name} in user {phone}'s contacts")
+                    break
+            if user_phone:
+                break
+
+    if not user_phone:
+        print(f"[webhook] No Seio user found for sender {sender}")
+        # Still store the reply but without user association (legacy behavior)
 
     claude = _get_claude()
     classification, detail = interpret_reply(claude, body, context=context)
 
     print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
 
-    if classification == "YES":
-        notification = f"{display_name} said yes"
-    elif classification == "NO":
-        notification = f"{display_name} can't make it"
-    elif classification == "RESCHEDULE":
-        new_time = detail if detail else body
-        notification = f"{display_name} wants to reschedule to {new_time}"
-    elif classification == "QUESTION":
-        question = detail if detail else body
-        short_questions = {
-            "where": "wants to know the location",
-            "when": "wants to know when",
-            "what time": "is asking what time",
-            "which restaurant": "is asking which restaurant",
-        }
-        cleaned = question.lower().strip("?.! ")
-        extended = short_questions.get(cleaned)
-        if extended:
-            notification = f"{display_name} {extended}"
-        else:
-            notification = f"{display_name} is asking {question}"
-    elif classification == "COUNTER":
-        proposal = detail if detail else body
-        notification = f"{display_name} suggests {proposal} instead"
-    else:
-        notification = f"{display_name} replied: {body}"
-
-    store_reply(display_name, body, classification, context, detail=detail)
+    # Store the reply with user association
+    store_reply(display_name, body, classification, context, detail=detail, user_phone=user_phone)
 
     twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
     return Response(twiml, content_type="application/xml")

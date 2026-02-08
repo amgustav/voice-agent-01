@@ -24,8 +24,11 @@ def save_replies(replies):
         json.dump(replies, f, indent=2)
 
 
-def store_reply(recipient, message, interpretation, context, detail=None):
-    """Store an interpreted reply (thread-safe)."""
+def store_reply(recipient, message, interpretation, context, detail=None, user_phone=None):
+    """Store an interpreted reply (thread-safe).
+
+    user_phone: The Seio user who should see this reply.
+    """
     with _replies_lock:
         replies = load_replies()
         replies.append({
@@ -38,17 +41,25 @@ def store_reply(recipient, message, interpretation, context, detail=None):
                 "event": context.get("event", "") if context else "",
                 "time": context.get("time", "") if context else "",
             },
+            "user_phone": user_phone,  # Which Seio user should see this
             "spoken": False,
             "timestamp": time.time(),
         })
         save_replies(replies)
 
 
-def get_unspoken_replies():
-    """Get all unspoken replies (thread-safe)."""
+def get_unspoken_replies(user_phone=None):
+    """Get unspoken replies (thread-safe).
+
+    If user_phone is provided, only returns replies for that user.
+    """
     with _replies_lock:
         replies = load_replies()
-        return [r for r in replies if not r["spoken"]]
+        unspoken = [r for r in replies if not r.get("spoken", False)]
+        if user_phone:
+            # Filter to only replies for this user
+            unspoken = [r for r in unspoken if r.get("user_phone") == user_phone]
+        return unspoken
 
 
 def mark_reply_spoken(reply_id):

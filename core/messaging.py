@@ -80,10 +80,15 @@ def _save_context_file(data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
-def save_context(recipient, message, message_type="invite", event=None, time=None):
+def save_context(recipient, message, message_type="invite", event=None, time=None, user_phone=None, recipient_phone=None):
     """Save message context for reply interpretation."""
     data = _load_context()
-    data[recipient] = {
+    # Key by recipient_phone if available, otherwise by recipient name
+    key = recipient_phone if recipient_phone else recipient
+    data[key] = {
+        "recipient_name": recipient,
+        "recipient_phone": recipient_phone,
+        "user_phone": user_phone,  # The Seio user who sent this message
         "last_message": message,
         "message_type": message_type,
         "event": event,
@@ -94,9 +99,19 @@ def save_context(recipient, message, message_type="invite", event=None, time=Non
 
 
 def get_recent_context(recipient, max_age_hours=72):
-    """Get recent context for a recipient (within max_age_hours)."""
+    """Get recent context for a recipient (within max_age_hours).
+
+    recipient can be either a name or a phone number.
+    """
     data = _load_context()
+    # Try direct lookup first (by phone or name)
     entry = data.get(recipient)
+    if not entry:
+        # Also try searching by recipient_phone in case recipient is a phone
+        for key, val in data.items():
+            if val.get("recipient_phone") == recipient:
+                entry = val
+                break
     if not entry:
         return None
     sent_at = datetime.fromisoformat(entry["sent_at"])
