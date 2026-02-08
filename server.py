@@ -732,6 +732,10 @@ def get_replies():
 
     # Get unspoken replies for this user
     replies = get_unspoken_replies(user_phone)
+    if replies:
+        print(f"[replies] User {user_phone} has {len(replies)} unspoken replies")
+        for r in replies:
+            print(f"[replies]   - From: {r.get('recipient')}, stored for: {r.get('user_phone')}")
     return jsonify(replies)
 
 
@@ -827,31 +831,28 @@ def webhook():
     display_name = sender
     context = None
 
-    # Check if sender is a Twilio number (message sent through Seio by another user)
-    # This handles the case where a Seio user sends a message that the recipient
-    # then replies to - we need to find the original sender
-    if _is_twilio_number(sender_normalized):
-        # Look up who originally sent a message TO this recipient FROM this Twilio number
-        tracking_info = lookup_sender_by_twilio_number(sender_normalized, to_normalized)
-        if tracking_info:
-            user_phone = tracking_info.get("from_user_phone")
-            display_name = tracking_info.get("from_user_name", sender)
-            print(f"[webhook] Found original sender via tracking: {display_name} ({user_phone})")
-
     # PRIMARY: Find user whose phone matches the TO number
     # This is the Seio user who should receive this message
     users = load_users()
-    if not user_phone and to_normalized in users:
+    if to_normalized in users:
         user_phone = to_normalized
-        print(f"[webhook] Found recipient user by TO number: {user_phone}")
+        print(f"[webhook] Message is FOR user: {user_phone}")
 
-        # Look up sender in this user's contacts for display name
-        user_contacts = users[user_phone].get("contacts", {})
-        for contact_name, contact_phone in user_contacts.items():
-            if normalize_phone(contact_phone) == sender_normalized:
-                display_name = contact_name.capitalize()
-                print(f"[webhook] Sender is {display_name} from user's contacts")
-                break
+        # Check if sender is a Twilio number (message sent through Seio by another user)
+        if _is_twilio_number(sender_normalized):
+            # Look up who originally sent this message
+            tracking_info = lookup_sender_by_twilio_number(sender_normalized, to_normalized)
+            if tracking_info:
+                display_name = tracking_info.get("from_user_name", sender)
+                print(f"[webhook] Sender is {display_name} (via Seio tracking)")
+        else:
+            # Look up sender in this user's contacts for display name
+            user_contacts = users[user_phone].get("contacts", {})
+            for contact_name, contact_phone in user_contacts.items():
+                if normalize_phone(contact_phone) == sender_normalized:
+                    display_name = contact_name.capitalize()
+                    print(f"[webhook] Sender is {display_name} from user's contacts")
+                    break
 
         # Try to get context for this conversation
         context = get_recent_context(sender_normalized)

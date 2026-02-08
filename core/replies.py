@@ -29,6 +29,8 @@ def store_reply(recipient, message, interpretation, context, detail=None, user_p
 
     user_phone: The Seio user who should see this reply.
     """
+    print(f"[store_reply] Storing message from '{recipient}' FOR user '{user_phone}'")
+    print(f"[store_reply] Message: {message[:50]}..." if len(message) > 50 else f"[store_reply] Message: {message}")
     with _replies_lock:
         replies = load_replies()
         replies.append({
@@ -46,6 +48,7 @@ def store_reply(recipient, message, interpretation, context, detail=None, user_p
             "timestamp": time.time(),
         })
         save_replies(replies)
+        print(f"[store_reply] Stored successfully, total replies: {len(replies)}")
 
 
 def get_unspoken_replies(user_phone=None):
