@@ -1252,6 +1252,13 @@
             const interp = reply.interpretation;
             const detail = reply.detail;
             const msg = (reply.message || '').trim();
+
+            // New incoming message (not a reply to something we sent)
+            if (interp === 'MESSAGE') {
+                return name + ' says ' + msg.replace(/[.!? ]+$/, '') + '.';
+            }
+
+            // Replies to messages we sent
             if (interp === 'YES') {
                 const flavor = msg.replace(/^(yes|yeah|yep|sure|ok|okay|absolutely|of course|definitely|sounds good|bet|down)\s*[,.]?\s*/i, '').trim().replace(/[.!? ]+$/, '');
                 if (flavor) return name + ' said yes, ' + flavor + '.';
@@ -1274,7 +1281,9 @@
                 return name + ' is asking ' + question.replace(/[.!? ]+$/, '') + '.';
             }
             if (interp === 'COUNTER') return name + ' suggests ' + (detail || msg).replace(/[.!? ]+$/, '') + ' instead.';
-            return name + ' replied ' + msg.replace(/[.!? ]+$/, '') + '.';
+
+            // Fallback for OTHER
+            return name + ' says ' + msg.replace(/[.!? ]+$/, '') + '.';
         }
 
         async function loadReplies() {

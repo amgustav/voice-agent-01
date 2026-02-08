@@ -806,12 +806,19 @@ def webhook():
     if not user_phone:
         print(f"[webhook] No Seio user found for message from {sender} to {to_number}")
 
-    claude = _get_claude()
-    classification, detail = interpret_reply(claude, body, context=context)
+    # Determine if this is a reply (has context) or a new incoming message
+    if context:
+        # This is a reply to something we sent - interpret it
+        claude = _get_claude()
+        classification, detail = interpret_reply(claude, body, context=context)
+        print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
+    else:
+        # This is a new incoming message - don't interpret, just pass through
+        classification = "MESSAGE"
+        detail = None
+        print(f'[webhook] [{display_name}] sent message: "{body}"')
 
-    print(f'[webhook] [{display_name}] replied: "{body}" -> Interpreted as: {classification} (detail: {detail})')
-
-    # Store the reply with user association
+    # Store the message with user association
     store_reply(display_name, body, classification, context, detail=detail, user_phone=user_phone)
 
     twiml = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
