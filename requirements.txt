@@ -6,3 +6,4 @@ requests
 openai
 numpy
 elevenlabs
+bcrypt
