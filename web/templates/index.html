@@ -634,6 +634,44 @@
         .notification-toast.visible {
             animation: notificationPulse 2s ease-in-out 1;
         }
+
+        /* Suggestion pills */
+        .suggestion-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .suggestion-pill {
+            padding: 8px 14px;
+            background: linear-gradient(135deg, rgba(107,159,255,0.1), rgba(167,139,250,0.1));
+            border: 1px solid rgba(107,159,255,0.3);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #555;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .suggestion-pill:hover {
+            background: linear-gradient(135deg, rgba(107,159,255,0.2), rgba(167,139,250,0.2));
+            border-color: rgba(107,159,255,0.5);
+            transform: translateY(-1px);
+        }
+
+        .suggestion-pill:active {
+            transform: scale(0.95);
+        }
+
+        .suggestion-pill.sending {
+            opacity: 0.6;
+            pointer-events: none;
+        }
     </style>
 </head>
 <body>
@@ -753,26 +791,49 @@
         // --- Notification toasts ---
         let notificationId = 0;
 
-        function showNotification(sender, message, duration = 5000) {
+        function showNotification(sender, message, duration = 5000, suggestions = []) {
             const id = ++notificationId;
             const initial = sender.charAt(0).toUpperCase();
 
             const toast = document.createElement('div');
             toast.className = 'notification-toast';
             toast.id = 'notification-' + id;
+            toast.dataset.sender = sender;
+
+            let suggestionsHtml = '';
+            if (suggestions.length > 0) {
+                suggestionsHtml = '<div class="suggestion-container" id="suggestions-' + id + '">';
+                suggestions.forEach(function(s, i) {
+                    suggestionsHtml += '<button class="suggestion-pill" data-suggestion="' + escapeHtml(s) + '" data-sender="' + escapeHtml(sender) + '" data-notif-id="' + id + '">' + escapeHtml(s) + '</button>';
+                });
+                suggestionsHtml += '</div>';
+            }
+
             toast.innerHTML =
                 '<div class="notification-header">' +
                     '<div class="notification-avatar">' + initial + '</div>' +
                     '<span class="notification-sender">' + escapeHtml(sender) + '</span>' +
                     '<span class="notification-time">now</span>' +
                 '</div>' +
-                '<div class="notification-message">' + escapeHtml(message) + '</div>';
+                '<div class="notification-message">' + escapeHtml(message) + '</div>' +
+                suggestionsHtml;
 
-            toast.onclick = function() {
-                dismissNotification(id);
-            };
+            // Don't dismiss on toast click if we have suggestions
+            if (suggestions.length === 0) {
+                toast.onclick = function() {
+                    dismissNotification(id);
+                };
+            }
 
             notificationContainer.appendChild(toast);
+
+            // Add click handlers to suggestion pills
+            toast.querySelectorAll('.suggestion-pill').forEach(function(pill) {
+                pill.onclick = function(e) {
+                    e.stopPropagation();
+                    handleSuggestionClick(pill);
+                };
+            });
 
             // Trigger animation
             requestAnimationFrame(function() {
@@ -781,14 +842,76 @@
                 });
             });
 
-            // Auto-dismiss after duration
-            if (duration > 0) {
+            // Auto-dismiss after duration (longer if has suggestions)
+            const dismissTime = suggestions.length > 0 ? 10000 : duration;
+            if (dismissTime > 0) {
                 setTimeout(function() {
                     dismissNotification(id);
-                }, duration);
+                }, dismissTime);
             }
 
             return id;
+        }
+
+        async function fetchSuggestions(sender, message) {
+            try {
+                const resp = await fetch('/api/suggestions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sender: sender, message: message }),
+                });
+                const data = await resp.json();
+                return data.suggestions || [];
+            } catch (e) {
+                console.error('Failed to fetch suggestions:', e);
+                return [];
+            }
+        }
+
+        async function handleSuggestionClick(pill) {
+            const suggestion = pill.dataset.suggestion;
+            const sender = pill.dataset.sender;
+            const notifId = pill.dataset.notifId;
+
+            // Mark as sending
+            pill.classList.add('sending');
+            pill.textContent = 'Sending...';
+
+            // Hide other suggestions
+            const container = pill.parentElement;
+            container.querySelectorAll('.suggestion-pill').forEach(function(p) {
+                if (p !== pill) p.style.display = 'none';
+            });
+
+            // Add to conversation log
+            addLogEntry('user', 'Tell ' + sender + ' ' + suggestion);
+
+            // Show status
+            showStatus('Sending to ' + sender + '...');
+
+            try {
+                // Send the reply
+                const resp = await fetch('/reply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: sender, message: suggestion }),
+                });
+                const data = await resp.json();
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    addLogEntry('sent', { recipient: sender, message: suggestion });
+                    // Speak confirmation
+                    await speakText('Got it, telling ' + sender);
+                }
+            } catch (e) {
+                showError('Failed to send');
+            }
+
+            // Dismiss notification
+            dismissNotification(parseInt(notifId));
+            hideStatus();
         }
 
         function dismissNotification(id) {
@@ -1302,13 +1425,20 @@
                         // Add to conversation log
                         addLogEntry('reply', { name: senderName, message: messageText });
 
-                        // Show visual notification (stays for 6 seconds or until dismissed)
-                        showNotification(senderName, messageText, 6000);
+                        // Fetch suggestions in parallel with speaking
+                        const suggestionsPromise = fetchSuggestions(senderName, messageText);
 
                         // Speak the reply
                         speakingReply = true;
                         const text = buildReplyText(reply);
                         showStatus(senderName + ': ' + messageText);
+
+                        // Get suggestions (should be ready by now or soon)
+                        const suggestions = await suggestionsPromise;
+
+                        // Show visual notification with suggestions (stays for 10 seconds)
+                        showNotification(senderName, messageText, 10000, suggestions);
+
                         await speakText(text);
 
                         // Mark as spoken on server
