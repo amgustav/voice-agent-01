@@ -751,30 +751,47 @@ def save_context_endpoint():
 def webhook():
     """Handle incoming SMS from Twilio."""
     sender = request.form.get("From", "")  # Who sent the SMS
-    to_number = request.form.get("To", "")  # Which Twilio number received it
+    to_number = request.form.get("To", "")  # The number that received the SMS
     body = request.form.get("Body", "")
 
     print(f"[webhook] Incoming SMS from {sender} to {to_number}: {body}")
 
-    # Normalize the sender phone for lookup
+    # Normalize phone numbers
     sender_normalized = normalize_phone(sender)
-
-    # Try to find context by sender's phone number
-    # This tells us which Seio user sent a message to this person
-    context = get_recent_context(sender_normalized)
+    to_normalized = normalize_phone(to_number)
 
     user_phone = None
     display_name = sender
+    context = None
 
-    if context:
-        # We found context - this is a reply to a message sent by a Seio user
-        user_phone = context.get("user_phone")
-        display_name = context.get("recipient_name", sender)
-        print(f"[webhook] Found context for {display_name} (user: {user_phone}): event={context.get('event')}, time={context.get('time')}")
-    else:
-        # No context - try to find user by looking up who has this sender as a contact
-        # Check all users to find one who has this phone in their contacts
-        users = load_users()
+    # PRIMARY: Find user whose phone matches the TO number
+    # This is the Seio user who should receive this message
+    users = load_users()
+    if to_normalized in users:
+        user_phone = to_normalized
+        print(f"[webhook] Found recipient user by TO number: {user_phone}")
+
+        # Look up sender in this user's contacts for display name
+        user_contacts = users[user_phone].get("contacts", {})
+        for contact_name, contact_phone in user_contacts.items():
+            if normalize_phone(contact_phone) == sender_normalized:
+                display_name = contact_name.capitalize()
+                print(f"[webhook] Sender is {display_name} from user's contacts")
+                break
+
+        # Try to get context for this conversation
+        context = get_recent_context(sender_normalized)
+
+    # FALLBACK: Try context-based lookup (for replies to messages we sent)
+    if not user_phone:
+        context = get_recent_context(sender_normalized)
+        if context:
+            user_phone = context.get("user_phone")
+            display_name = context.get("recipient_name", sender)
+            print(f"[webhook] Found user via context: {user_phone}, sender: {display_name}")
+
+    # FALLBACK 2: Search all users' contacts for the sender
+    if not user_phone:
         for phone, user_data in users.items():
             contacts = user_data.get("contacts", {})
             for contact_name, contact_phone in contacts.items():
@@ -787,8 +804,7 @@ def webhook():
                 break
 
     if not user_phone:
-        print(f"[webhook] No Seio user found for sender {sender}")
-        # Still store the reply but without user association (legacy behavior)
+        print(f"[webhook] No Seio user found for message from {sender} to {to_number}")
 
     claude = _get_claude()
     classification, detail = interpret_reply(claude, body, context=context)
