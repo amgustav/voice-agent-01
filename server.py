@@ -138,33 +138,37 @@ def _get_twilio():
     )
 
 
-def _get_twilio_number():
+def _get_twilio_us_number():
     return os.getenv("TWILIO_PHONE_NUMBER")
+
+
+def _get_twilio_se_number():
+    return os.getenv("TWILIO_SE_NUMBER")
 
 
 def _get_twilio_number_for_recipient(recipient_phone):
     """Select Twilio number based on recipient's country code."""
     if recipient_phone.startswith("+1"):
-        # US/Canada - use US number
-        return os.getenv("TWILIO_US_NUMBER", os.getenv("TWILIO_PHONE_NUMBER"))
-    # Default to Sweden number for +46 and all other countries
-    return os.getenv("TWILIO_PHONE_NUMBER")
+        return _get_twilio_us_number()
+    return _get_twilio_se_number()
 
 
 def _get_twilio_number_for_verification(user_phone):
     """Select Twilio number for verification SMS, avoiding same from/to."""
-    sweden_number = normalize_phone(os.getenv("TWILIO_PHONE_NUMBER", ""))
-    us_number = normalize_phone(os.getenv("TWILIO_US_NUMBER", ""))
+    us_number = normalize_phone(_get_twilio_us_number() or "")
+    se_number = normalize_phone(_get_twilio_se_number() or "")
     user_normalized = normalize_phone(user_phone)
 
     # If user is logging in with a Twilio number, use the other one
-    if user_normalized == sweden_number:
-        return os.getenv("TWILIO_US_NUMBER", os.getenv("TWILIO_PHONE_NUMBER"))
     if user_normalized == us_number:
-        return os.getenv("TWILIO_PHONE_NUMBER")
+        return _get_twilio_se_number()
+    if user_normalized == se_number:
+        return _get_twilio_us_number()
 
-    # Otherwise use normal logic
-    return _get_twilio_number()
+    # Otherwise: +1 → US number, else → Swedish number
+    if user_phone.startswith("+1"):
+        return _get_twilio_us_number()
+    return _get_twilio_se_number()
 
 
 # --- Web interface routes ---
@@ -776,8 +780,8 @@ def save_context_endpoint():
 def _is_twilio_number(phone):
     """Check if a phone number is one of our Twilio numbers."""
     twilio_numbers = [
-        normalize_phone(os.getenv("TWILIO_PHONE_NUMBER", "")),
-        normalize_phone(os.getenv("TWILIO_US_NUMBER", "")),
+        normalize_phone(_get_twilio_us_number() or ""),
+        normalize_phone(_get_twilio_se_number() or ""),
     ]
     return normalize_phone(phone) in twilio_numbers
 
